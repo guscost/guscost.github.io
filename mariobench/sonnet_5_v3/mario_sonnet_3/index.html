@@ -10,8 +10,9 @@
      * The canvas internal buffer is 1:1 with this resolution.
      * CSS scales the canvas to 2x (512x480) with nearest-neighbor pixel rendering.
      *
-     * The game-container div simulates CRT overscan by cropping 8 scanlines
-     * from the top and 8 from the bottom (16px total at native, 32px at 2x).
+     * The game-container div crops the bottom 2 tile rows (16px at native,
+     * 32px at 2x) of the framebuffer, leaving the status bar and the
+     * 28 visible world rows intact.
      * This leaves a visible area of 256x224 (512x448 at 2x scale), which
      * corresponds to the 32x28 tile visible nametable area.
      */
@@ -26,12 +27,13 @@
     }
     #game {
       /* Native NES framebuffer resolution (256x240 including overscan rows).
-         Percentage margin-top is relative to the container width, so the
-         16px (at 512px) overscan crop scales with the frame. */
+         The status bar occupies the top 4 tile rows, so only the bottom
+         16px (2 tile rows) are cropped. Percentage margin-bottom is
+         relative to the container width, so the crop scales with the frame. */
       display: block;
       width: 100%;
       aspect-ratio: 256 / 240;
-      margin-top: -3.125%;
+      margin-bottom: -6.25%;
       /* Crisp 2x nearest-neighbor scaling — no bilinear smoothing. */
       image-rendering: -moz-crisp-edges;
       image-rendering: -webkit-crisp-edges;
@@ -42,8 +44,8 @@
 </head>
 <body>
   <!--
-    Container simulates CRT overscan by clipping 8 scanlines from the top
-    and 8 from the bottom of the 256x240 framebuffer, leaving 256x224 visible
+    Container crops the bottom 2 tile rows of the 256x240 framebuffer,
+    leaving 256x224 visible (status bar + 28 world rows)
     (the full 32x28 tile nametable area), displayed at 2x = 512x448.
   -->
   <div id="game-container">
