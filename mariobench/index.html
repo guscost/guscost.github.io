@@ -49,7 +49,7 @@
   <p>Agent benchmarking by building 8-bit Mario — a faithful NES Super Mario Bros. port, built by AI agents.</p>
 </header>
 <nav aria-label="Sections">
-  <a href="#intro">Intro</a><a href="#design">Design</a><a href="#v1">v1</a><a href="#v2">v2</a><a href="#sonnet-5-v3">Sonnet 5 · v3</a><a href="#mario-k31">k3.1</a><a href="#mario-helium">Helium</a><a href="#mario-neon">Neon</a><a href="#mario-sol62">Sol 6.2</a>
+  <a href="#intro">Intro</a><a href="#design">Design</a><a href="#v1">v1</a><a href="#v2">v2</a><a href="#sonnet-5-v3">Claude Sonnet 5 (High) · v3</a><a href="#mario-k31">Kimi K3.1 (High)</a><a href="#mario-helium">Gemini Helium (Medium)</a><a href="#mario-neon">Gemini Neon (High)</a><a href="#mario-sol62">ChatGPT Sol 6.2 (High)</a>
 </nav>
 <div class="rom-upload" id="rom-upload">
   <strong>Upload your own SMB ROM</strong>
@@ -69,115 +69,115 @@
   </section>
 
   <section id="v1">
-    <h2>v1 — local model on initial benchmark</h2>
-    <p class="placeholder">Placeholder summary. v1: a local model on the initial benchmark, before additional scaffolding. These screenshots show where that first attempt got to.</p>
+    <h2>v1 — Qwen3.6-27B and Qwen3.8-27B on the initial benchmark</h2>
+    <p class="placeholder">Placeholder summary. v1: Qwen3.6-27B and Qwen3.8-27B on the initial benchmark, before additional scaffolding. These screenshots show where that first attempt got to.</p>
       <div class="gallery">
-        <figure><img src="v1/Qwen3.6_1.png" alt="v1 screenshot Qwen3.6_1" loading="lazy"><figcaption>Qwen3.6_1.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_2.png" alt="v1 screenshot Qwen3.6_2" loading="lazy"><figcaption>Qwen3.6_2.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_3.png" alt="v1 screenshot Qwen3.6_3" loading="lazy"><figcaption>Qwen3.6_3.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_4.png" alt="v1 screenshot Qwen3.6_4" loading="lazy"><figcaption>Qwen3.6_4.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_5.png" alt="v1 screenshot Qwen3.6_5" loading="lazy"><figcaption>Qwen3.6_5.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_6.png" alt="v1 screenshot Qwen3.6_6" loading="lazy"><figcaption>Qwen3.6_6.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_7.png" alt="v1 screenshot Qwen3.6_7" loading="lazy"><figcaption>Qwen3.6_7.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_8.png" alt="v1 screenshot Qwen3.6_8" loading="lazy"><figcaption>Qwen3.6_8.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_9.png" alt="v1 screenshot Qwen3.6_9" loading="lazy"><figcaption>Qwen3.6_9.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_10.png" alt="v1 screenshot Qwen3.6_10" loading="lazy"><figcaption>Qwen3.6_10.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_11.png" alt="v1 screenshot Qwen3.6_11" loading="lazy"><figcaption>Qwen3.6_11.png</figcaption></figure>
-        <figure><img src="v1/Qwen3.8_Hermes_1.png" alt="v1 screenshot Qwen3.8_Hermes_1" loading="lazy"><figcaption>Qwen3.8_Hermes_1.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_1.png" alt="v1 screenshot Qwen3.6-27B 1" loading="lazy"><figcaption>Qwen3.6-27B · 1</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_2.png" alt="v1 screenshot Qwen3.6-27B 2" loading="lazy"><figcaption>Qwen3.6-27B · 2</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_3.png" alt="v1 screenshot Qwen3.6-27B 3" loading="lazy"><figcaption>Qwen3.6-27B · 3</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_4.png" alt="v1 screenshot Qwen3.6-27B 4" loading="lazy"><figcaption>Qwen3.6-27B · 4</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_5.png" alt="v1 screenshot Qwen3.6-27B 5" loading="lazy"><figcaption>Qwen3.6-27B · 5</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_6.png" alt="v1 screenshot Qwen3.6-27B 6" loading="lazy"><figcaption>Qwen3.6-27B · 6</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_7.png" alt="v1 screenshot Qwen3.6-27B 7" loading="lazy"><figcaption>Qwen3.6-27B · 7</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_8.png" alt="v1 screenshot Qwen3.6-27B 8" loading="lazy"><figcaption>Qwen3.6-27B · 8</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_9.png" alt="v1 screenshot Qwen3.6-27B 9" loading="lazy"><figcaption>Qwen3.6-27B · 9</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_10.png" alt="v1 screenshot Qwen3.6-27B 10" loading="lazy"><figcaption>Qwen3.6-27B · 10</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_11.png" alt="v1 screenshot Qwen3.6-27B 11" loading="lazy"><figcaption>Qwen3.6-27B · 11</figcaption></figure>
+        <figure><img src="v1/Qwen3.8_Hermes_1.png" alt="v1 screenshot Qwen3.8-27B Hermes 1" loading="lazy"><figcaption>Qwen3.8-27B · Hermes 1</figcaption></figure>
       </div>
   </section>
 
   <section id="v2">
-    <h2>v2 — local model after adding more scaffolding</h2>
-    <p class="placeholder">Placeholder summary. v2: a local model after adding more scaffolding to the benchmark. Compare with v1 to see what the extra scaffolding changed.</p>
+    <h2>v2 — Qwen3.6-27B after adding more scaffolding</h2>
+    <p class="placeholder">Placeholder summary. v2: Qwen3.6-27B after adding more scaffolding to the benchmark. Compare with v1 to see what the extra scaffolding changed.</p>
       <div class="gallery">
-        <figure><img src="v2/owl_alpha2_1.png" alt="v2 screenshot owl_alpha2_1" loading="lazy"><figcaption>owl_alpha2_1.png</figcaption></figure>
-        <figure><img src="v2/owl_alpha2_2.png" alt="v2 screenshot owl_alpha2_2" loading="lazy"><figcaption>owl_alpha2_2.png</figcaption></figure>
-        <figure><img src="v2/owl_alpha2_3.png" alt="v2 screenshot owl_alpha2_3" loading="lazy"><figcaption>owl_alpha2_3.png</figcaption></figure>
-        <figure><img src="v2/owl_alpha_1.png" alt="v2 screenshot owl_alpha_1" loading="lazy"><figcaption>owl_alpha_1.png</figcaption></figure>
-        <figure><img src="v2/owl_alpha_2.png" alt="v2 screenshot owl_alpha_2" loading="lazy"><figcaption>owl_alpha_2.png</figcaption></figure>
-        <figure><img src="v2/owl_alpha_3.png" alt="v2 screenshot owl_alpha_3" loading="lazy"><figcaption>owl_alpha_3.png</figcaption></figure>
-        <figure><img src="v2/owl_alpha_4.png" alt="v2 screenshot owl_alpha_4" loading="lazy"><figcaption>owl_alpha_4.png</figcaption></figure>
-        <figure><img src="v2/qwen_1.png" alt="v2 screenshot qwen_1" loading="lazy"><figcaption>qwen_1.png</figcaption></figure>
-        <figure><img src="v2/qwen_2.png" alt="v2 screenshot qwen_2" loading="lazy"><figcaption>qwen_2.png</figcaption></figure>
-        <figure><img src="v2/qwen_3.png" alt="v2 screenshot qwen_3" loading="lazy"><figcaption>qwen_3.png</figcaption></figure>
-        <figure><img src="v2/qwen_4.png" alt="v2 screenshot qwen_4" loading="lazy"><figcaption>qwen_4.png</figcaption></figure>
-        <figure><img src="v2/unknown_mariobk_constants.png" alt="v2 screenshot unknown_mariobk_constants" loading="lazy"><figcaption>unknown_mariobk_constants.png</figcaption></figure>
+        <figure><img src="v2/owl_alpha2_1.png" alt="v2 screenshot Qwen3.6-27B Owl Alpha 2 1" loading="lazy"><figcaption>Qwen3.6-27B · Owl Alpha 2 · 1</figcaption></figure>
+        <figure><img src="v2/owl_alpha2_2.png" alt="v2 screenshot Qwen3.6-27B Owl Alpha 2 2" loading="lazy"><figcaption>Qwen3.6-27B · Owl Alpha 2 · 2</figcaption></figure>
+        <figure><img src="v2/owl_alpha2_3.png" alt="v2 screenshot Qwen3.6-27B Owl Alpha 2 3" loading="lazy"><figcaption>Qwen3.6-27B · Owl Alpha 2 · 3</figcaption></figure>
+        <figure><img src="v2/owl_alpha_1.png" alt="v2 screenshot Qwen3.6-27B Owl Alpha 1" loading="lazy"><figcaption>Qwen3.6-27B · Owl Alpha · 1</figcaption></figure>
+        <figure><img src="v2/owl_alpha_2.png" alt="v2 screenshot Qwen3.6-27B Owl Alpha 2" loading="lazy"><figcaption>Qwen3.6-27B · Owl Alpha · 2</figcaption></figure>
+        <figure><img src="v2/owl_alpha_3.png" alt="v2 screenshot Qwen3.6-27B Owl Alpha 3" loading="lazy"><figcaption>Qwen3.6-27B · Owl Alpha · 3</figcaption></figure>
+        <figure><img src="v2/owl_alpha_4.png" alt="v2 screenshot Qwen3.6-27B Owl Alpha 4" loading="lazy"><figcaption>Qwen3.6-27B · Owl Alpha · 4</figcaption></figure>
+        <figure><img src="v2/qwen_1.png" alt="v2 screenshot Qwen3.6-27B 1" loading="lazy"><figcaption>Qwen3.6-27B · 1</figcaption></figure>
+        <figure><img src="v2/qwen_2.png" alt="v2 screenshot Qwen3.6-27B 2" loading="lazy"><figcaption>Qwen3.6-27B · 2</figcaption></figure>
+        <figure><img src="v2/qwen_3.png" alt="v2 screenshot Qwen3.6-27B 3" loading="lazy"><figcaption>Qwen3.6-27B · 3</figcaption></figure>
+        <figure><img src="v2/qwen_4.png" alt="v2 screenshot Qwen3.6-27B 4" loading="lazy"><figcaption>Qwen3.6-27B · 4</figcaption></figure>
+        <figure><img src="v2/unknown_mariobk_constants.png" alt="v2 screenshot Qwen3.6-27B Unknown MarioBK Constants" loading="lazy"><figcaption>Qwen3.6-27B · Unknown MarioBK Constants</figcaption></figure>
       </div>
   </section>
 
   <section id="sonnet-5-v3">
-    <h2>Sonnet 5 · v3 — upgrading the benchmark to v3</h2>
-    <p class="placeholder">Placeholder summary. A run on Sonnet 5 while upgrading the benchmark to v3, with some identified issues. The screenshots and playable builds below show the state reached during that upgrade.</p>
+    <h2>Claude Sonnet 5 (High) · v3 — Upgrading the benchmark to v3</h2>
+    <p class="placeholder">Placeholder summary. A run on Claude Sonnet 5 (High) while upgrading the benchmark to v3, with some identified issues. The screenshots and playable builds below show the state reached during that upgrade.</p>
       <div class="gallery">
-        <figure><img src="sonnet_5_v3/sonnet_1.png" alt="Sonnet 5 v3 screenshot sonnet_1" loading="lazy"><figcaption>sonnet_1.png</figcaption></figure>
-        <figure><img src="sonnet_5_v3/sonnet_2.png" alt="Sonnet 5 v3 screenshot sonnet_2" loading="lazy"><figcaption>sonnet_2.png</figcaption></figure>
-        <figure><img src="sonnet_5_v3/sonnet_3.png" alt="Sonnet 5 v3 screenshot sonnet_3" loading="lazy"><figcaption>sonnet_3.png</figcaption></figure>
-        <figure><img src="sonnet_5_v3/sonnet_4.png" alt="Sonnet 5 v3 screenshot sonnet_4" loading="lazy"><figcaption>sonnet_4.png</figcaption></figure>
+        <figure><img src="sonnet_5_v3/sonnet_1.png" alt="Claude Sonnet 5 (High) v3 screenshot 1" loading="lazy"><figcaption>Claude Sonnet 5 (High) · 1</figcaption></figure>
+        <figure><img src="sonnet_5_v3/sonnet_2.png" alt="Claude Sonnet 5 (High) v3 screenshot 2" loading="lazy"><figcaption>Claude Sonnet 5 (High) · 2</figcaption></figure>
+        <figure><img src="sonnet_5_v3/sonnet_3.png" alt="Claude Sonnet 5 (High) v3 screenshot 3" loading="lazy"><figcaption>Claude Sonnet 5 (High) · 3</figcaption></figure>
+        <figure><img src="sonnet_5_v3/sonnet_4.png" alt="Claude Sonnet 5 (High) v3 screenshot 4" loading="lazy"><figcaption>Claude Sonnet 5 (High) · 4</figcaption></figure>
       </div>
     <h3>Playable builds</h3>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_sonnet_1</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_1/index.html" title="mario_sonnet_1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>Claude Sonnet 5 (High) · Build 1</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_1/index.html" title="Claude Sonnet 5 (High) · Build 1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_sonnet_2</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_2/index.html" title="mario_sonnet_2 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>Claude Sonnet 5 (High) · Build 2</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_2/index.html" title="Claude Sonnet 5 (High) · Build 2 — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_sonnet_3</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_3/index.html" title="mario_sonnet_3 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>Claude Sonnet 5 (High) · Build 3</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_3/index.html" title="Claude Sonnet 5 (High) · Build 3 — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
   </section>
 
   <section id="mario-k31">
-    <h2>mario_ — k3.1 high</h2>
-    <p class="placeholder">Placeholder summary for the k3.1 high run.</p>
+    <h2>Kimi K3.1 (High)</h2>
+    <p class="placeholder">Placeholder summary for the Kimi K3.1 (High) run.</p>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_k3.1_high</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_k3.1_high/index.html" title="mario_k3.1_high — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>Kimi K3.1 (High)</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="mario_k3.1_high/index.html" title="Kimi K3.1 (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
   </section>
 
   <section id="mario-helium">
-    <h2>mario_ — helium medium</h2>
-    <p class="placeholder">Placeholder summary for the helium medium run.</p>
+    <h2>Gemini Helium (Medium)</h2>
+    <p class="placeholder">Placeholder summary for the Gemini Helium (Medium) run.</p>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_helium_medium</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_helium_medium/index.html" title="mario_helium_medium — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>Gemini Helium (Medium)</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="mario_helium_medium/index.html" title="Gemini Helium (Medium) — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
   </section>
 
   <section id="mario-neon">
-    <h2>mario_ — neon high</h2>
-    <p class="placeholder">Placeholder summary for the neon high runs.</p>
+    <h2>Gemini Neon (High)</h2>
+    <p class="placeholder">Placeholder summary for the Gemini Neon (High) runs.</p>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_neon_high_level_1-1</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="mario_neon_high_level_1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>Gemini Neon (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="Gemini Neon (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_neon_high</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_neon_high/index.html" title="mario_neon_high — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>Gemini Neon (High)</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="mario_neon_high/index.html" title="Gemini Neon (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
   </section>
 
   <section id="mario-sol62">
-    <h2>mario_ — sol6.2 high</h2>
-    <p class="placeholder">Placeholder summary for the sol6.2 high runs.</p>
+    <h2>ChatGPT Sol 6.2 (High)</h2>
+    <p class="placeholder">Placeholder summary for the ChatGPT Sol 6.2 (High) runs.</p>
       <div class="game" data-game>
-        <div class="game-head"><h4>mario_sol6.2_high_movement</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_sol6.2_high_movement/index.html" title="mario_sol6.2_high_movement — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <div class="game-head"><h4>ChatGPT Sol 6.2 (High) · Movement</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe scrolling="no" src="mario_sol6.2_high_movement/index.html" title="ChatGPT Sol 6.2 (High) · Movement — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
     <div class="placeholder-card">
-      <strong>mario_sol6.2_high</strong><br>
+      <strong>ChatGPT Sol 6.2 (High)</strong><br>
       Placeholder — no build folder for this example yet.
     </div>
   </section>
