@@ -8850,6 +8850,7 @@
   var accumulator = 0;
   var pausedForTest = false;
   function loop(now) {
+    if (window.__mariobenchPaused) { if (__mariobenchChrDirty) { __mariobenchChrDirty = false; render(); } requestAnimationFrame(loop); return; }
     if (!pausedForTest) {
       const dt = Math.min(100, now - lastTime);
       lastTime = now;
