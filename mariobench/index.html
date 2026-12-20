@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MarioBench: Agent benchmarking by building 8-bit Mario</title>
+<style>
+  :root { --bg:#0d0d12; --panel:#17171f; --panel2:#1f1f2b; --text:#f2f2f5; --muted:#a8a8b8; --accent:#e52521; --accent2:#fbd000; --border:#33334a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.6; }
+  header { padding:3rem 1.5rem 2rem; text-align:center; background:linear-gradient(180deg,#1a1a26,#0d0d12); border-bottom:4px solid var(--accent); }
+  header h1 { margin:0 0 .5rem; font-size:clamp(1.8rem,5vw,3rem); }
+  header p { color:var(--muted); margin:0; }
+  nav { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; padding:1rem; position:sticky; top:0; background:rgba(13,13,18,.95); z-index:10; border-bottom:1px solid var(--border); }
+  nav a { color:var(--text); text-decoration:none; padding:.35rem .8rem; border:1px solid var(--border); border-radius:999px; }
+  nav a:hover { border-color:var(--accent2); }
+  main { max-width:1100px; margin:0 auto; padding:1rem 1.5rem 4rem; }
+  section { margin:3rem 0; }
+  h2 { border-left:6px solid var(--accent); padding-left:.6rem; }
+  h3 { margin-top:2rem; }
+  .placeholder { background:var(--panel); border:1px dashed var(--border); border-radius:8px; padding:1rem 1.25rem; color:var(--muted); }
+  .placeholder::before { content:"Placeholder — "; color:var(--accent2); font-weight:600; }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:1rem; margin-top:1rem; }
+  .gallery figure { margin:0; background:var(--panel); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .gallery img { display:block; width:100%; height:auto; image-rendering:pixelated; background:#000; }
+  .gallery figcaption { padding:.4rem .7rem; font-size:.85rem; color:var(--muted); word-break:break-all; }
+  .game { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:1rem; margin:1.5rem 0; }
+  .game.active { border-color:var(--accent2); box-shadow:0 0 0 2px var(--accent2); }
+  .game-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+  .game-head h4 { margin:.2rem 0; }
+  .badge { font-size:.8rem; padding:.2rem .6rem; border-radius:999px; background:#33334a; color:var(--muted); white-space:nowrap; }
+  .game.active .badge { background:var(--accent2); color:#111; font-weight:700; }
+  .game iframe { display:block; width:100%; max-width:512px; aspect-ratio:512/448; border:0; background:#000; margin:.75rem auto 0; image-rendering:pixelated; }
+  .game-note { color:var(--muted); font-size:.9rem; text-align:center; }
+  .placeholder-card { border:1px dashed var(--border); border-radius:8px; padding:1.5rem; text-align:center; color:var(--muted); margin:1.5rem 0; }
+  footer { text-align:center; color:var(--muted); padding:2rem 1rem; border-top:1px solid var(--border); }
+  .rom-upload { max-width:1100px; margin:1rem auto 0; padding:1rem 1.5rem; background:var(--panel); border:1px solid var(--border); border-radius:8px; display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; }
+  .rom-upload strong { color:var(--accent2); }
+  .rom-upload p { margin:0; color:var(--muted); flex:1 1 320px; }
+  .rom-upload input[type="file"] { color:var(--text); }
+  .rom-status { font-size:.9rem; color:var(--muted); }
+  .rom-status.ok { color:#7ee787; }
+  .rom-status.err { color:#ff7b72; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MarioBench: Agent benchmarking by building 8-bit Mario</h1>
+  <p>Agent benchmarking by building 8-bit Mario — a faithful NES Super Mario Bros. port, built by AI agents.</p>
+</header>
+<nav aria-label="Sections">
+  <a href="#intro">Intro</a><a href="#design">Design</a><a href="#v1">v1</a><a href="#v2">v2</a><a href="#sonnet-5-v3">Sonnet 5 · v3</a><a href="#mario-k31">k3.1</a><a href="#mario-helium">Helium</a><a href="#mario-neon">Neon</a><a href="#mario-sol62">Sol 6.2</a>
+</nav>
+<div class="rom-upload" id="rom-upload">
+  <strong>Upload your own SMB ROM</strong>
+  <input type="file" id="rom-file" accept=".nes,application/octet-stream" aria-label="Upload a Super Mario Bros. NES ROM">
+  <p>These builds ship without the game data. Pick a Super Mario Bros. <code>.nes</code> file and its CHR tile data is injected into every playable build below — nothing is uploaded anywhere; the file is read locally in your browser.</p>
+  <span class="rom-status" id="rom-status" role="status"></span>
+</div>
+<main>
+  <section id="intro">
+    <h2>Intro</h2>
+    <p class="placeholder">Placeholder intro text. Summarize MarioBench here: what it measures, why building an 8-bit Mario port is a useful benchmark for coding agents, and how the examples below were produced.</p>
+  </section>
+
+  <section id="design">
+    <h2>Design</h2>
+    <p class="placeholder">Placeholder design text. Describe the benchmark harness and the target: a browser-based, behaviorally faithful TypeScript + Canvas port of NES Super Mario Bros., using the annotated disassembly and data dumps as the canonical source of truth — area parsing, collision, scrolling, animation, and audiovisual state transitions, validated by builds and browser checks in narrow slices.</p>
+  </section>
+
+  <section id="v1">
+    <h2>v1 — local model on initial benchmark</h2>
+    <p class="placeholder">Placeholder summary. v1: a local model on the initial benchmark, before additional scaffolding. These screenshots show where that first attempt got to.</p>
+      <div class="gallery">
+        <figure><img src="v1/Qwen3.6_1.png" alt="v1 screenshot Qwen3.6_1" loading="lazy"><figcaption>Qwen3.6_1.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_2.png" alt="v1 screenshot Qwen3.6_2" loading="lazy"><figcaption>Qwen3.6_2.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_3.png" alt="v1 screenshot Qwen3.6_3" loading="lazy"><figcaption>Qwen3.6_3.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_4.png" alt="v1 screenshot Qwen3.6_4" loading="lazy"><figcaption>Qwen3.6_4.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_5.png" alt="v1 screenshot Qwen3.6_5" loading="lazy"><figcaption>Qwen3.6_5.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_6.png" alt="v1 screenshot Qwen3.6_6" loading="lazy"><figcaption>Qwen3.6_6.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_7.png" alt="v1 screenshot Qwen3.6_7" loading="lazy"><figcaption>Qwen3.6_7.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_8.png" alt="v1 screenshot Qwen3.6_8" loading="lazy"><figcaption>Qwen3.6_8.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_9.png" alt="v1 screenshot Qwen3.6_9" loading="lazy"><figcaption>Qwen3.6_9.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_10.png" alt="v1 screenshot Qwen3.6_10" loading="lazy"><figcaption>Qwen3.6_10.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.6_11.png" alt="v1 screenshot Qwen3.6_11" loading="lazy"><figcaption>Qwen3.6_11.png</figcaption></figure>
+        <figure><img src="v1/Qwen3.8_Hermes_1.png" alt="v1 screenshot Qwen3.8_Hermes_1" loading="lazy"><figcaption>Qwen3.8_Hermes_1.png</figcaption></figure>
+      </div>
+  </section>
+
+  <section id="v2">
+    <h2>v2 — local model after adding more scaffolding</h2>
+    <p class="placeholder">Placeholder summary. v2: a local model after adding more scaffolding to the benchmark. Compare with v1 to see what the extra scaffolding changed.</p>
+      <div class="gallery">
+        <figure><img src="v2/owl_alpha2_1.png" alt="v2 screenshot owl_alpha2_1" loading="lazy"><figcaption>owl_alpha2_1.png</figcaption></figure>
+        <figure><img src="v2/owl_alpha2_2.png" alt="v2 screenshot owl_alpha2_2" loading="lazy"><figcaption>owl_alpha2_2.png</figcaption></figure>
+        <figure><img src="v2/owl_alpha2_3.png" alt="v2 screenshot owl_alpha2_3" loading="lazy"><figcaption>owl_alpha2_3.png</figcaption></figure>
+        <figure><img src="v2/owl_alpha_1.png" alt="v2 screenshot owl_alpha_1" loading="lazy"><figcaption>owl_alpha_1.png</figcaption></figure>
+        <figure><img src="v2/owl_alpha_2.png" alt="v2 screenshot owl_alpha_2" loading="lazy"><figcaption>owl_alpha_2.png</figcaption></figure>
+        <figure><img src="v2/owl_alpha_3.png" alt="v2 screenshot owl_alpha_3" loading="lazy"><figcaption>owl_alpha_3.png</figcaption></figure>
+        <figure><img src="v2/owl_alpha_4.png" alt="v2 screenshot owl_alpha_4" loading="lazy"><figcaption>owl_alpha_4.png</figcaption></figure>
+        <figure><img src="v2/qwen_1.png" alt="v2 screenshot qwen_1" loading="lazy"><figcaption>qwen_1.png</figcaption></figure>
+        <figure><img src="v2/qwen_2.png" alt="v2 screenshot qwen_2" loading="lazy"><figcaption>qwen_2.png</figcaption></figure>
+        <figure><img src="v2/qwen_3.png" alt="v2 screenshot qwen_3" loading="lazy"><figcaption>qwen_3.png</figcaption></figure>
+        <figure><img src="v2/qwen_4.png" alt="v2 screenshot qwen_4" loading="lazy"><figcaption>qwen_4.png</figcaption></figure>
+        <figure><img src="v2/unknown_mariobk_constants.png" alt="v2 screenshot unknown_mariobk_constants" loading="lazy"><figcaption>unknown_mariobk_constants.png</figcaption></figure>
+      </div>
+  </section>
+
+  <section id="sonnet-5-v3">
+    <h2>Sonnet 5 · v3 — upgrading the benchmark to v3</h2>
+    <p class="placeholder">Placeholder summary. A run on Sonnet 5 while upgrading the benchmark to v3, with some identified issues. The screenshots and playable builds below show the state reached during that upgrade.</p>
+      <div class="gallery">
+        <figure><img src="sonnet_5_v3/sonnet_1.png" alt="Sonnet 5 v3 screenshot sonnet_1" loading="lazy"><figcaption>sonnet_1.png</figcaption></figure>
+        <figure><img src="sonnet_5_v3/sonnet_2.png" alt="Sonnet 5 v3 screenshot sonnet_2" loading="lazy"><figcaption>sonnet_2.png</figcaption></figure>
+        <figure><img src="sonnet_5_v3/sonnet_3.png" alt="Sonnet 5 v3 screenshot sonnet_3" loading="lazy"><figcaption>sonnet_3.png</figcaption></figure>
+        <figure><img src="sonnet_5_v3/sonnet_4.png" alt="Sonnet 5 v3 screenshot sonnet_4" loading="lazy"><figcaption>sonnet_4.png</figcaption></figure>
+      </div>
+    <h3>Playable builds</h3>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_sonnet_1</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="sonnet_5_v3/mario_sonnet_1/index.html" title="mario_sonnet_1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_sonnet_2</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="sonnet_5_v3/mario_sonnet_2/index.html" title="mario_sonnet_2 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_sonnet_3</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="sonnet_5_v3/mario_sonnet_3/index.html" title="mario_sonnet_3 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+  </section>
+
+  <section id="mario-k31">
+    <h2>mario_ — k3.1 high</h2>
+    <p class="placeholder">Placeholder summary for the k3.1 high run.</p>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_k3.1_high</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="mario_k3.1_high/index.html" title="mario_k3.1_high — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+  </section>
+
+  <section id="mario-helium">
+    <h2>mario_ — helium medium</h2>
+    <p class="placeholder">Placeholder summary for the helium medium run.</p>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_helium_medium</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="mario_helium_medium/index.html" title="mario_helium_medium — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+  </section>
+
+  <section id="mario-neon">
+    <h2>mario_ — neon high</h2>
+    <p class="placeholder">Placeholder summary for the neon high runs.</p>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_neon_high_level_1-1</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="mario_neon_high_level_1-1/index.html" title="mario_neon_high_level_1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_neon_high</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="mario_neon_high/index.html" title="mario_neon_high — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+  </section>
+
+  <section id="mario-sol62">
+    <h2>mario_ — sol6.2 high</h2>
+    <p class="placeholder">Placeholder summary for the sol6.2 high runs.</p>
+      <div class="game" data-game>
+        <div class="game-head"><h4>mario_sol6.2_high_movement</h4><span class="badge" data-badge>Paused</span></div>
+        <iframe src="mario_sol6.2_high_movement/index.html" title="mario_sol6.2_high_movement — playable" loading="lazy" tabindex="0" data-frame></iframe>
+        <p class="game-note"></p>
+      </div>
+    <div class="placeholder-card">
+      <strong>mario_sol6.2_high</strong><br>
+      Placeholder — no build folder for this example yet.
+    </div>
+  </section>
+</main>
+<footer>MarioBench — agent benchmarking by building 8-bit Mario.</footer>
+<script>
+(function () {
+  var games = Array.prototype.slice.call(document.querySelectorAll('[data-game]'));
+  var active = null;
+  function setPaused(frame, paused) {
+    try { if (frame.contentWindow) frame.contentWindow.__mariobenchPaused = paused; } catch (e) {}
+  }
+  function update() {
+    var center = window.innerHeight / 2, best = null, bestDist = Infinity;
+    games.forEach(function (g) {
+      var r = g.getBoundingClientRect();
+      var d = Math.abs((r.top + r.bottom) / 2 - center);
+      if (d < bestDist) { bestDist = d; best = g; }
+    });
+    if (best === active) return;
+    active = best;
+    games.forEach(function (g) {
+      var frame = g.querySelector('[data-frame]');
+      var isActive = g === best;
+      g.classList.toggle('active', isActive);
+      var badge = g.querySelector('[data-badge]');
+      if (badge) badge.textContent = isActive ? 'Active' : 'Paused';
+      setPaused(frame, !isActive);
+    });
+  }
+  games.forEach(function (g) {
+    var frame = g.querySelector('[data-frame]');
+    frame.addEventListener('load', function () { setPaused(frame, g !== active); });
+    frame.addEventListener('click', function () { frame.focus(); });
+  });
+
+  // ROM upload: extract the CHR bank from an iNES file and inject it into
+  // every playable build. The bundles ship with a zeroed chrBytes array and
+  // listen for { type: 'mariobench-chr', bytes } messages.
+  var romInput = document.getElementById('rom-file');
+  var romStatus = document.getElementById('rom-status');
+  var pendingChr = null;
+  function setRomStatus(msg, cls) {
+    romStatus.textContent = msg;
+    romStatus.className = 'rom-status' + (cls ? ' ' + cls : '');
+  }
+  function extractChr(bytes) {
+    if (bytes.length < 16 || bytes[0] !== 0x4e || bytes[1] !== 0x45 || bytes[2] !== 0x53 || bytes[3] !== 0x1a) {
+      throw new Error('Not an iNES file (missing "NES\\x1a" header).');
+    }
+    var prgBanks = bytes[4], chrBanks = bytes[5];
+    var chrOffset = 16 + prgBanks * 16384;
+    if (chrBanks > 0) {
+      if (chrOffset + chrBanks * 8192 > bytes.length) throw new Error('File is truncated: CHR bank extends past end of file.');
+      return bytes.subarray(chrOffset, chrOffset + chrBanks * 8192);
+    }
+    // Mapper 0 with no CHR-ROM (e.g. the Japan/USA SMB dump): the 8 KiB CHR
+    // bank is embedded in the PRG at CPU $8000, i.e. file offset 16 + 32768.
+    var embedded = 16 + 32768;
+    if (embedded + 8192 > bytes.length) throw new Error('No CHR-ROM bank and no embedded CHR bank found in this ROM.');
+    return bytes.subarray(embedded, embedded + 8192);
+  }
+  function injectChr(chr) {
+    pendingChr = chr;
+    games.forEach(function (g) {
+      var frame = g.querySelector('[data-frame]');
+      if (!frame.contentWindow) return;
+      try {
+        if (frame.contentWindow.__mariobenchSetChrBytes) {
+          frame.contentWindow.__mariobenchSetChrBytes(chr);
+        } else {
+          // Frame not loaded yet (or still loading): reload it so it picks
+          // up the pending CHR on its next load.
+          frame.contentWindow.location.reload();
+        }
+      } catch (e) { /* cross-origin guard; same-origin iframes only */ }
+    });
+  }
+  games.forEach(function (g) {
+    var frame = g.querySelector('[data-frame]');
+    frame.addEventListener('load', function () {
+      if (pendingChr) {
+        try { frame.contentWindow.__mariobenchSetChrBytes(pendingChr); } catch (e) {}
+      }
+    });
+  });
+  romInput.addEventListener('change', function () {
+    var file = romInput.files && romInput.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var chr = extractChr(new Uint8Array(reader.result));
+        injectChr(chr);
+        setRomStatus('Loaded "' + file.name + '" — CHR data injected into ' + games.length + ' builds.', 'ok');
+      } catch (e) {
+        setRomStatus('Could not use "' + file.name + '": ' + e.message, 'err');
+      }
+    };
+    reader.onerror = function () { setRomStatus('Could not read "' + file.name + '".', 'err'); };
+    reader.readAsArrayBuffer(file);
+  });
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(function () { ticking = false; update(); }); }
+  }, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
+</script>
+</body>
+</html>
