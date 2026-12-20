@@ -1,4 +1,4 @@
-a<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -15,19 +15,23 @@ a<!DOCTYPE html>
      * This leaves a visible area of 256x224 (512x448 at 2x scale), which
      * corresponds to the 32x28 tile visible nametable area.
      */
+    html, body { margin:0; padding:0; overflow:hidden; background:#000; }
     #game-container {
-      /* 2x scaled visible area: 256x224 -> 512x448 */
-      width: 512px;
-      height: 448px;
+      /* Visible area 256x224, scaled to fit the viewport while keeping the
+         512:448 aspect ratio. */
+      width: min(100vw, calc(100vh * 512 / 448));
+      aspect-ratio: 512 / 448;
+      margin: 0 auto;
       overflow: hidden;
-      /* Crop 16px (8 native scanlines) from top and bottom to simulate overscan. */
-      margin-top: -16px;
-      margin-bottom: -16px;
     }
     #game {
-      /* Native NES framebuffer resolution (256x240 including overscan rows). */
-      width: 512px;
-      height: 480px;
+      /* Native NES framebuffer resolution (256x240 including overscan rows).
+         Percentage margin-top is relative to the container width, so the
+         16px (at 512px) overscan crop scales with the frame. */
+      display: block;
+      width: 100%;
+      aspect-ratio: 256 / 240;
+      margin-top: -3.125%;
       /* Crisp 2x nearest-neighbor scaling — no bilinear smoothing. */
       image-rendering: -moz-crisp-edges;
       image-rendering: -webkit-crisp-edges;
