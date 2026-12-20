@@ -2167,9 +2167,11 @@
 
   // src/constants/chrBytes.ts
   var chrBytes = new Uint8Array(8192);
+  var __mariobenchChrDirty = false;
   window.__mariobenchSetChrBytes = function (bytes) {
     if (bytes && bytes.length >= chrBytes.length) chrBytes.set(bytes.subarray(0, chrBytes.length));
     if (typeof tileCache !== "undefined") tileCache.clear();
+    __mariobenchChrDirty = true;
   };
   window.addEventListener("message", function (event) {
     var data = event.data;

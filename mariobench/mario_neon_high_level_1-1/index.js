@@ -2257,9 +2257,11 @@
 
   // src/constants/chrBytes.ts
   var chrBytes = new Uint8Array(8192);
+  var __mariobenchChrDirty = false;
   window.__mariobenchSetChrBytes = function (bytes) {
     if (bytes && bytes.length >= chrBytes.length) chrBytes.set(bytes.subarray(0, chrBytes.length));
     if (typeof tileCache !== "undefined") tileCache.clear();
+    __mariobenchChrDirty = true;
   };
   window.addEventListener("message", function (event) {
     var data = event.data;
@@ -5578,7 +5580,7 @@
   var accumulator = 0;
   var pausedForTest = false;
   function loop(now) {
-    if (window.__mariobenchPaused) { requestAnimationFrame(loop); return; }
+    if (window.__mariobenchPaused) { if (__mariobenchChrDirty) { __mariobenchChrDirty = false; render(); } requestAnimationFrame(loop); return; }
     if (!pausedForTest) {
       const dt = Math.min(100, now - lastTime);
       lastTime = now;

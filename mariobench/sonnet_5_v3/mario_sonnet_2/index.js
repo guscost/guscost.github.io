@@ -56,9 +56,11 @@
 
   // src/constants/chrBytes.ts
   var chrBytes = new Uint8Array(8192);
+  var __mariobenchChrDirty = false;
   window.__mariobenchSetChrBytes = function (bytes) {
     if (bytes && bytes.length >= chrBytes.length) chrBytes.set(bytes.subarray(0, chrBytes.length));
     if (typeof tileCache !== "undefined") tileCache.clear();
+    __mariobenchChrDirty = true;
   };
   window.addEventListener("message", function (event) {
     var data = event.data;
@@ -2551,7 +2553,7 @@
   var MAX_SCROLL_TILE_X = WORLD_WIDTH_TILES - CANVAS_WIDTH_TILES;
   var STATUS_BAR_TILE_ROWS = 4;
   function loop() {
-    if (window.__mariobenchPaused) { requestAnimationFrame(loop); return; }
+    if (window.__mariobenchPaused) { if (__mariobenchChrDirty) { __mariobenchChrDirty = false; renderBackground(ctx, nametable, palettes, 0, { nametable: statusBarNametable, tileRows: STATUS_BAR_TILE_ROWS }); } requestAnimationFrame(loop); return; }
     player.step({ buttons: input.buttons }, collision);
     for (const enemy of enemies) enemy.step(collision);
     checkPlayerEnemyCollisions(player, enemies, PLAYER_SPAWN_X, PLAYER_SPAWN_Y);

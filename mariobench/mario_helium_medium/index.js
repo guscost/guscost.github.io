@@ -1706,9 +1706,11 @@
 
   // src/constants/chrBytes.ts
   var chrBytes = new Uint8Array(8192);
+  var __mariobenchChrDirty = false;
   window.__mariobenchSetChrBytes = function (bytes) {
     if (bytes && bytes.length >= chrBytes.length) chrBytes.set(bytes.subarray(0, chrBytes.length));
     if (typeof tileCache !== "undefined") tileCache.clear();
+    __mariobenchChrDirty = true;
   };
   window.addEventListener("message", function (event) {
     var data = event.data;
@@ -2970,7 +2972,7 @@
     }
   }
   function loop() {
-    if (window.__mariobenchPaused) { requestAnimationFrame(loop); return; }
+    if (window.__mariobenchPaused) { if (__mariobenchChrDirty) { __mariobenchChrDirty = false; renderFrame(); } requestAnimationFrame(loop); return; }
     const screenLeftWorldX = screenLeftPageLoc << 8 | screenLeftXPos;
     const sample = (col, row) => parser.getMetatile(col, row);
     const scrollAmount = updatePlayer(player, input, sample, screenLeftWorldX, handleHeadHit);

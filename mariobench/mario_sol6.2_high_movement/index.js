@@ -2,9 +2,11 @@
 (() => {
   // src/constants/chrBytes.ts
   var chrBytes = new Uint8Array(8192);
+  var __mariobenchChrDirty = false;
   window.__mariobenchSetChrBytes = function (bytes) {
     if (bytes && bytes.length >= chrBytes.length) chrBytes.set(bytes.subarray(0, chrBytes.length));
     if (typeof tileCache !== "undefined") tileCache.clear();
+    __mariobenchChrDirty = true;
   };
   window.addEventListener("message", function (event) {
     var data = event.data;
@@ -2606,7 +2608,7 @@
   var previousFrameTime = performance.now();
   var elapsed = 0;
   function loop(now) {
-    if (window.__mariobenchPaused) { requestAnimationFrame(loop); return; }
+    if (window.__mariobenchPaused) { if (__mariobenchChrDirty) { __mariobenchChrDirty = false; renderBackground(ctx, world, palettes, 0, { nametable: statusBar, tileRows: 4 }); } requestAnimationFrame(loop); return; }
     elapsed += Math.min(now - previousFrameTime, 5 * gameFrameMs);
     previousFrameTime = now;
     let buttons = 0;
