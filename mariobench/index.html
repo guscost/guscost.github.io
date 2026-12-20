@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MarioBench: Agent benchmarking by building 8-bit Mario</title>
 <style>
-  :root { --bg:#0d0d12; --panel:#17171f; --panel2:#1f1f2b; --text:#f2f2f5; --muted:#a8a8b8; --accent:#e52521; --accent2:#fbd000; --border:#33334a; }
+  :root { color-scheme:light; --bg:#f7f9fc; --panel:#ffffff; --panel2:#eef2f8; --text:#16233a; --muted:#5b6b84; --accent:#0b2e6b; --accent2:#1d5fc4; --border:#d3dce8; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.6; }
-  header { padding:3rem 1.5rem 2rem; text-align:center; background:linear-gradient(180deg,#1a1a26,#0d0d12); border-bottom:4px solid var(--accent); }
-  header h1 { margin:0 0 .5rem; font-size:clamp(1.8rem,5vw,3rem); }
+  header { padding:3rem 1.5rem 2rem; text-align:center; background:linear-gradient(180deg,#e8eef8,#f7f9fc); border-bottom:4px solid var(--accent); }
+  header h1 { margin:0 0 .5rem; font-size:clamp(1.8rem,5vw,3rem); color:var(--accent); }
   header p { color:var(--muted); margin:0; }
-  nav { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; padding:1rem; position:sticky; top:0; background:rgba(13,13,18,.95); z-index:10; border-bottom:1px solid var(--border); }
+  nav { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; padding:1rem; position:sticky; top:0; background:rgba(247,249,252,.95); z-index:10; border-bottom:1px solid var(--border); }
   nav a { color:var(--text); text-decoration:none; padding:.35rem .8rem; border:1px solid var(--border); border-radius:999px; }
   nav a:hover { border-color:var(--accent2); }
   main { max-width:1100px; margin:0 auto; padding:1rem 1.5rem 4rem; }
@@ -28,8 +28,8 @@
   .game.active { border-color:var(--accent2); box-shadow:0 0 0 2px var(--accent2); }
   .game-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
   .game-head h4 { margin:.2rem 0; }
-  .badge { font-size:.8rem; padding:.2rem .6rem; border-radius:999px; background:#33334a; color:var(--muted); white-space:nowrap; }
-  .game.active .badge { background:var(--accent2); color:#111; font-weight:700; }
+  .badge { font-size:.8rem; padding:.2rem .6rem; border-radius:999px; background:#dbe6f5; color:var(--accent); white-space:nowrap; }
+  .game.active .badge { background:var(--accent); color:#fff; font-weight:700; }
   .game iframe { display:block; width:100%; max-width:512px; aspect-ratio:512/448; border:0; background:#000; margin:.75rem auto 0; image-rendering:pixelated; }
   .game-note { color:var(--muted); font-size:.9rem; text-align:center; }
   .placeholder-card { border:1px dashed var(--border); border-radius:8px; padding:1.5rem; text-align:center; color:var(--muted); margin:1.5rem 0; }
@@ -39,8 +39,8 @@
   .rom-upload p { margin:0; color:var(--muted); flex:1 1 320px; }
   .rom-upload input[type="file"] { color:var(--text); }
   .rom-status { font-size:.9rem; color:var(--muted); }
-  .rom-status.ok { color:#7ee787; }
-  .rom-status.err { color:#ff7b72; }
+  .rom-status.ok { color:#1a7f37; }
+  .rom-status.err { color:#b42318; }
 </style>
 </head>
 <body>
