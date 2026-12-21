@@ -60,18 +60,18 @@
 <main>
   <section id="intro">
     <h2>Introduction</h2>
-    <p class="placeholder">Inspired by PelicanBench and other non-standard benchmarking methods, this is a benchmark for evaluating an agent's ability to port 8-bit mario correctly from only raw disassembly, a detailed AGENTS.md file, and basic scaffolding. The results are necessarily subjective, but there is a "playable" bar that most models barely pass before making mistakes.</p>
+    <p>Inspired by PelicanBench and other non-standard benchmarking methods, this is a benchmark for evaluating an agent's ability to port 8-bit mario correctly from only raw disassembly, a detailed AGENTS.md file, and basic scaffolding. The results are necessarily subjective, but there is a "playable" bar that most models barely pass before making mistakes.</p>
     <p>The agent is prompted "Continue" on every turn after the first, until either it outputs that it has finished the whole plan, or the result starts deviating from correct.</p>
   </section>
 
   <section id="design">
     <h2>Design</h2>
-    <p class="placeholder">The benchmark is run in a fresh copy of the "init" folder from the mariobench repository. The AGENTS.md is pasted into the prompt and no other instruction is provided. Multimodal models can take screenshots, and all models can run Playwright code depending on the harness and tool calling success.</p>
+    <p>The benchmark is run in a fresh copy of the "init" folder from the mariobench repository. The AGENTS.md is pasted into the prompt and no other instruction is provided. Multimodal models can take screenshots, and all models can run Playwright code depending on the harness and tool calling success.</p>
   </section>
 
   <section id="v1">
     <h2>v1 — Qwen3.6-27B and Qwen3.8-27B on the initial benchmark</h2>
-    <p class="placeholder">Qwen3.6 was the first model tested on the initial benchmark, which did not have detailed docs and only the SMBDIS_ASM, INES, and CHR txt assembly files. It did not lead to playable results, the model would get confused and run into a loop before even decoding the first screen correctly. Area parsing rules and tricky bit-exact math trip up a 27B model of that class, decisively.</p>
+    <p>Qwen3.6 was the first model tested on the initial benchmark, which did not have detailed docs and only the SMBDIS_ASM, INES, and CHR txt assembly files. It did not lead to playable results, the model would get confused and run into a loop before even decoding the first screen correctly. Area parsing rules and tricky bit-exact math trip up a 27B model of that class, decisively.</p>
     <p>However, the lack of overwhelming instruction in this version of the benchmark led to some interesting abstract art renders:</p>
       <div class="gallery">
         <figure><img src="v1/Qwen3.6_1.png" alt="v1 screenshot Qwen3.6-27B 1" loading="lazy"><figcaption>Qwen3.6-27B · 1</figcaption></figure>
