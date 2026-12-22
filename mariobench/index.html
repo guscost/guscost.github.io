@@ -70,7 +70,7 @@
   </section>
 
   <section id="v1">
-    <h2>v1 — Qwen3.6-27B and Qwen3.8-27B on the initial benchmark</h2>
+    <h2>V1: Qwen3.6-27B on the initial benchmark</h2>
     <p>Qwen3.6 27B was the first model tested on the initial benchmark, which did not have detailed docs and only the <a href="https://gist.github.com/1wErt3r/4048722">SMBDIS_ASM</a>, INES, and CHR .txt assembly deconstructions. It did not lead to playable results, the model would get confused before even decoding the first screen correctly. Area parsing rules and tricky bit-exact math trip up a 27B model of that class, decisively.</p>
     <p>Several Qwen tunes were tried, including Unsloth, DavidAU, and ThinkingCap, but all failed in similar ways, usually midway through the context after one compaction the agent would start looping. The Area Parser was never correctly implemented by these models. Context was from the full 262144 to 120000, but quantized context tended to fail before the 262k was full.</p>
     <p>A serious shortcoming with these models is that their vision models do not pick up fine enough details to correct background and sprite decoding errors. The better models also seem to struggle with this, but Sol's method of measuring directly with Playwright instead of using screenshots at all seemed to get the best results.</p>
@@ -159,7 +159,7 @@
 
   <section id="mario-neon">
     <h2>Gemini Neon (High)</h2>
-    <p class="placeholder">Neon did not disappoint and made a very playable complete game. It is missing many of the details but Neon just blasted through the implementation. Total cost: $30.</p>
+    <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details but Neon just blasted through the implementation. Total cost: $30.</p>
       <div class="game" data-game>
         <div class="game-head"><h4>Gemini Neon (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
         <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="Gemini Neon (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
@@ -174,7 +174,7 @@
 
   <section id="mario-sol62">
     <h2>ChatGPT Sol 6.2 (High)</h2>
-    <p class="placeholder">Sol is making basically an exact port, but I have to pay the current balance before they will rent me more tokens.</p>
+    <p>Sol is making basically an exact port, but I have to pay the current balance before they will rent me more tokens.</p>
       <div class="game" data-game>
         <div class="game-head"><h4>ChatGPT Sol 6.2 (High) · Movement</h4><span class="badge" data-badge>Paused</span></div>
         <iframe scrolling="no" src="mario_sol6.2_high_movement/index.html" title="ChatGPT Sol 6.2 (High) · Movement — playable" loading="lazy" tabindex="0" data-frame></iframe>
