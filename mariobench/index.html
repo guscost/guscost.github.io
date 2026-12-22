@@ -167,8 +167,8 @@
       <p class="game-note"></p>
     </div>
     <p>After this, an example of a correctly parsed Level 1-1 start screen was added to the scaffolding directly, and the reference screenshot and analysis were removed.</p>
-    <p>Qwen charges right through the initial benchmarks until after the first context compaction (around 180k context was the sweet spot for my setup, quantizing kv cache at all made performance degrade around there or sooner).</p>
-    <p>When more scaffolding was added, the model was able to make a few incremental changes but tends to get stuck much more rapidly, meaning these models would not do much better with more documentation or scaffolding.</p>
+    <p>On the original minimal benchmark, good tunes of Qwen3.6 and Qwen3.8 chug along until after the first context compaction (around 180k context was the sweet spot for my setup, quantizing kv cache at all made performance degrade around there or sooner).</p>
+    <p>When more scaffolding was added, the model was only able to make a few incremental changes that tended to fail, before getting stuck, meaning these models would not do much better with more documentation or scaffolding.</p>
     <p>Note that the provided pipe and Mario rendering routines were initially incorrect, which is why benchmarks from here on have correct pipes and Mario sprites.</p>
   </section>
 
@@ -226,7 +226,8 @@
   <section id="muse-glimmer-1.5-30b">
     <h2>Muse Glimmer 1.5 30B</h2>
     <p>Muse Glimmer did very well for a 30B dense model and with medium reasoning, but the result is getting ridiculous and the model isn't testing its results, so I'll stop here.</p>
-    <p>A lab-trained 4 bit quantization with 500k+ context support has much more potential than Qwen, which needs to deal with context scaling/compaction as well as pixel and byte math details. Higher reasoning level results are pending.</p>
+    <p>A lab-trained 4 bit quantization with 500k+ context support has much more potential than Qwen, which needs to deal with context scaling/compaction as well as pixel and byte math details.</p>
+    <p>A second run with "high" reasoning was attempted, and the model implemented some basic scrolling that jumps back to the start after two screen widths instead of advancing the screen.</p>
     <div class="game" data-game>
       <div class="game-head"><h4>Muse Glimmer 1.5 30B</h4><span class="badge" data-badge>Paused</span></div>
       <iframe scrolling="no" src="mario_muse_glimmer_medium_level_1-1/index.html" title="Muse Glimmer 1.5 30B — playable" loading="lazy" tabindex="0" data-frame></iframe>
