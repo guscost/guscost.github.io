@@ -45,11 +45,21 @@
 </head>
 <body>
 <header>
-  <h1>MarioBench: Agent benchmarking by building 8-bitMario</h1>
+  <h1>MarioBench: Agent benchmarking by building 8-bit Mario</h1>
   <p>The benchmark is to build a faithful NES Super Mario Bros. port for the browser.</p>
 </header>
 <nav aria-label="Sections">
-  <a href="#intro">Intro</a><a href="#design">Design</a><a href="#v1">V1</a><a href="#v2">V2</a><a href="#sonnet-5-v3">Claude Sonnet 5</a><a href="#mario-k31">Kimi K3.1</a><a href="#mario-helium">Gemini Helium</a><a href="#mario-neon">Gemini Neon</a><a href="#mario-sol62">ChatGPT Sol 6.2</a><a href="#muse-glimmer-1.5-30b">Muse Glimmer</a>
+  <a href="#intro">Intro</a>
+  <a href="#design">Design</a>
+  <a href="#v1">V1</a>
+  <a href="#v2">V2</a>
+  <a href="#sonnet-5-v3">Claude Sonnet 5</a>
+  <a href="#mario-k31">Kimi K3.1</a>
+  <a href="#mario-helium">Gemini Helium</a>
+  <a href="#mario-neon">Gemini Neon</a>
+  <a href="#mario-sol62">ChatGPT Sol 6.2</a>
+  <a href="#muse-glimmer-1.5-30b">Muse Glimmer</a>
+  <a href="#qwen3.8-27b">Qwen3.8 27B</a>
 </nav>
 <div class="rom-upload" id="rom-upload">
   <strong>Upload an SMB ROM to play the examples</strong>
@@ -61,9 +71,9 @@
   <section id="intro">
     <h2>Abstract</h2>
     <p>Inspired by <a href="https://pelicanbenchmark.com/">PelicanBench</a> and other non-standard benchmarking methods, MarioBench is a benchmark for evaluating an agent's ability to port 8-bit Mario correctly from only the raw disassembly, a detailed <a href="https://github.com/guscost/mariobench/blob/main/init/AGENTS.md">AGENTS.md</a> file, and basic scaffolding. The results are necessarily subjective, but there is a "playable" bar that only frontier and at least Neon-class models can currently reach.</p>
-    <p>Qwen 27B and similar sized models struggle with transcribing bit math operations and exact byte values into JavaScript. Before the benchmark scaffolding included area parsing, these models were not able to produce the start screen correctly.</p>
-    <p>Muse 30B is able to get clearly further than Qwen 27B,even on medium reasoning level.</p>
-    <p>As for larger models, Sonnet 5-class might not be enough, Neon is able to power through an imperfect port, and Sol 6.2 is expected to complete a near-perfect rewrite.</p>
+    <p>Qwen 27B and similarly sized models struggle with transcribing bit math operations and exact byte values into JavaScript. Before the benchmark scaffolding included area parsing, these models were not able to produce the start screen correctly.</p>
+    <p>Muse 30B is able to get clearly further than Qwen 27B, even on medium reasoning level. Local models run between NVFP4 and Q6_K, with kv usually at full precision, but I'm not sure if the full-sized equivalents would perform significantly better.</p>
+    <p>As for larger models, Sonnet 5-class is not enough, Neon is able to power through an imperfect port, and Sol 6.2 is expected to complete a near-perfect rewrite.</p>
   </section>
 
   <section id="design">
@@ -75,137 +85,137 @@
 
   <section id="v1">
     <h2>V1: Qwen3.6-27B on the initial benchmark</h2>
-    <p>Qwen3.6 27B was the first model tested on the initial benchmark which did not have detailed docs and only the <a href="https://gist.github.com/1wErt3r/4048722">SMBDIS_ASM</a>, INES, and CHR .txt assembly deconstructions. It did not lead to playable results, the model would get confused before even decoding the first screen correctly. Area parsing rules and tricky bit-exact math trip up a 27B model of that class, decisively.</p>
-    <p>Testing was mostly done with ohmypi and VSCode harnesses, but later almost entirely VSCode as pi was sending webp and having issues with the Qwen image encoder.</p>
-    <p>Several Qwen tunes were tried, including Unsloth, DavidAU, and ThinkingCap, but all failed in similar ways, usually midway through the context after one compaction the agent would start looping. The Area Parser was never correctly implemented by these models. Context was from the full 262144 to 120000, but quantized context tended to fail before the 262k was full.</p>
+    <p>Qwen3.6 27B was the first model tested on the initial benchmark, which did not have detailed docs and only the <a href="https://gist.github.com/1wErt3r/4048722">SMBDIS_ASM</a>, INES, and CHR .txt assembly decompilations. It did not lead to playable results; the model would get confused before even decoding the first screen correctly. Area parsing rules and tricky bit-exact math trip up a 27B model of that class, decisively.</p>
+    <p>Testing was mostly done with the ohmypi and VSCode harnesses, but later almost entirely with VSCode, as pi was sending WebP and having issues with the Qwen image encoder.</p>
+    <p>Several Qwen tunes were tried, including Unsloth, DavidAU, and ThinkingCap, but all failed in similar ways; usually midway through the context, after one compaction, the agent would start looping. The Area Parser was never correctly implemented by these models. Context windows ranged from the full 262,144 down to 120,000, but quantized contexts tended to fail before the 262k window was full.</p>
     <p>A serious shortcoming with these models is that their vision models do not pick up fine enough details to correct background and sprite decoding errors. The better models also seem to struggle with this, but Sol's method of measuring directly with Playwright instead of using screenshots at all seemed to get the best results.</p>
-    <p>The lack of overwhelming instruction and the attempts to parse areas in this version of the benchmark led to some interesting abstract art renders:</p>
-      <div class="gallery">
-        <figure><img src="v1/Qwen3.6_1.png" alt="v1 screenshot Qwen3.6-27B 1" loading="lazy"><figcaption>Qwen3.6-27B · 1</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_2.png" alt="v1 screenshot Qwen3.6-27B 2" loading="lazy"><figcaption>Qwen3.6-27B · 2</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_3.png" alt="v1 screenshot Qwen3.6-27B 3" loading="lazy"><figcaption>Qwen3.6-27B · 3</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_4.png" alt="v1 screenshot Qwen3.6-27B 4" loading="lazy"><figcaption>Qwen3.6-27B · 4</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_5.png" alt="v1 screenshot Qwen3.6-27B 5" loading="lazy"><figcaption>Qwen3.6-27B · 5</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_6.png" alt="v1 screenshot Qwen3.6-27B 6" loading="lazy"><figcaption>Qwen3.6-27B · 6</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_7.png" alt="v1 screenshot Qwen3.6-27B 7" loading="lazy"><figcaption>Qwen3.6-27B · 7</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_8.png" alt="v1 screenshot Qwen3.6-27B 8" loading="lazy"><figcaption>Qwen3.6-27B · 8</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_9.png" alt="v1 screenshot Qwen3.6-27B 9" loading="lazy"><figcaption>Qwen3.6-27B · 9</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_10.png" alt="v1 screenshot Qwen3.6-27B 10" loading="lazy"><figcaption>Qwen3.6-27B · 10</figcaption></figure>
-        <figure><img src="v1/Qwen3.6_11.png" alt="v1 screenshot Qwen3.6-27B 11" loading="lazy"><figcaption>Qwen3.6-27B · 11</figcaption></figure>
-      </div>
+    <p>The lack of detailed instruction and the attempts to parse areas in this version of the benchmark led to some interesting abstract art renders:</p>
+    <div class="gallery">
+      <figure><img src="v1/Qwen3.6_1.png" alt="v1 screenshot Qwen3.6-27B 1" loading="lazy"><figcaption>Qwen3.6-27B · 1</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_2.png" alt="v1 screenshot Qwen3.6-27B 2" loading="lazy"><figcaption>Qwen3.6-27B · 2</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_3.png" alt="v1 screenshot Qwen3.6-27B 3" loading="lazy"><figcaption>Qwen3.6-27B · 3</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_4.png" alt="v1 screenshot Qwen3.6-27B 4" loading="lazy"><figcaption>Qwen3.6-27B · 4</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_5.png" alt="v1 screenshot Qwen3.6-27B 5" loading="lazy"><figcaption>Qwen3.6-27B · 5</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_6.png" alt="v1 screenshot Qwen3.6-27B 6" loading="lazy"><figcaption>Qwen3.6-27B · 6</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_7.png" alt="v1 screenshot Qwen3.6-27B 7" loading="lazy"><figcaption>Qwen3.6-27B · 7</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_8.png" alt="v1 screenshot Qwen3.6-27B 8" loading="lazy"><figcaption>Qwen3.6-27B · 8</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_9.png" alt="v1 screenshot Qwen3.6-27B 9" loading="lazy"><figcaption>Qwen3.6-27B · 9</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_10.png" alt="v1 screenshot Qwen3.6-27B 10" loading="lazy"><figcaption>Qwen3.6-27B · 10</figcaption></figure>
+      <figure><img src="v1/Qwen3.6_11.png" alt="v1 screenshot Qwen3.6-27B 11" loading="lazy"><figcaption>Qwen3.6-27B · 11</figcaption></figure>
+    </div>
   </section>
 
   <section id="v2">
     <h2>V2: Adding scaffolding</h2>
-    <p>Adding more scaffolding to the benchmark did not help Qwen or other models much. The scaffolding did have some bugs that were fixed pver time, but these local and free models failed consistently when it came to parsing and rendering even the start screen of Level 1-1. Even Qwen3.8-27B on Hermes with an updated scaffolding quickly failed.</p>
-    <p>Testing was done on Qwen3.6 and Owl Alpha with mostly VSCode but some ohmypi and Hermes agent.</p>
-      <div class="gallery">
-        <figure><img src="v2/owl_alpha2_1.png" alt="v2 screenshot Owl Alpha 1" loading="lazy"><figcaption>Owl Alpha 1</figcaption></figure>
-        <figure><img src="v2/owl_alpha2_3.png" alt="v2 screenshot Owl Alpha 2" loading="lazy"><figcaption>Owl Alpha 2</figcaption></figure>
-        <figure><img src="v2/owl_alpha_1.png" alt="v2 screenshot Owl Alpha 3" loading="lazy"><figcaption>Owl Alpha 3</figcaption></figure>
-        <figure><img src="v2/owl_alpha_2.png" alt="v2 screenshot Owl Alpha 4" loading="lazy"><figcaption>Owl Alpha 4</figcaption></figure>
-        <figure><img src="v2/owl_alpha_3.png" alt="v2 screenshot Owl Alpha 5" loading="lazy"><figcaption>Owl Alpha 5</figcaption></figure>
-        <figure><img src="v2/owl_alpha_4.png" alt="v2 screenshot Owl Alpha 6" loading="lazy"><figcaption>Owl Alpha 6</figcaption></figure>
-        <figure><img src="v2/qwen_1.png" alt="v2 screenshot Qwen3.6-27B 1" loading="lazy"><figcaption>Qwen3.6-27B 1</figcaption></figure>
-        <figure><img src="v2/qwen_2.png" alt="v2 screenshot Qwen3.6-27B 2" loading="lazy"><figcaption>Qwen3.6-27B 2</figcaption></figure>
-        <figure><img src="v2/qwen_3.png" alt="v2 screenshot Qwen3.6-27B 3" loading="lazy"><figcaption>Qwen3.6-27B 3</figcaption></figure>
-        <figure><img src="v2/qwen_4.png" alt="v2 screenshot Qwen3.6-27B 4" loading="lazy"><figcaption>Qwen3.6-27B 4</figcaption></figure>
-        <figure><img src="v2/qwen3.8_hermes.png" alt="v1 screenshot Qwen3.8-27B 1" loading="lazy"><figcaption>Qwen3.8-27B 1</figcaption></figure>
-      </div>
+    <p>Adding more scaffolding to the benchmark did not help Qwen or other models much. The scaffolding did have some bugs that were fixed over time, but these local and free models failed consistently when it came to parsing and rendering even the start screen of Level 1-1. Even Qwen3.8-27B on Hermes, with an updated scaffolding, quickly failed.</p>
+    <p>Testing was done on Qwen3.6 and Owl Alpha, mostly with VSCode but some with ohmypi and the Hermes agent.</p>
+    <div class="gallery">
+      <figure><img src="v2/owl_alpha2_1.png" alt="v2 screenshot Owl Alpha 1" loading="lazy"><figcaption>Owl Alpha 1</figcaption></figure>
+      <figure><img src="v2/owl_alpha2_3.png" alt="v2 screenshot Owl Alpha 2" loading="lazy"><figcaption>Owl Alpha 2</figcaption></figure>
+      <figure><img src="v2/owl_alpha_1.png" alt="v2 screenshot Owl Alpha 3" loading="lazy"><figcaption>Owl Alpha 3</figcaption></figure>
+      <figure><img src="v2/owl_alpha_2.png" alt="v2 screenshot Owl Alpha 4" loading="lazy"><figcaption>Owl Alpha 4</figcaption></figure>
+      <figure><img src="v2/owl_alpha_3.png" alt="v2 screenshot Owl Alpha 5" loading="lazy"><figcaption>Owl Alpha 5</figcaption></figure>
+      <figure><img src="v2/owl_alpha_4.png" alt="v2 screenshot Owl Alpha 6" loading="lazy"><figcaption>Owl Alpha 6</figcaption></figure>
+      <figure><img src="v2/qwen_1.png" alt="v2 screenshot Qwen3.6-27B 1" loading="lazy"><figcaption>Qwen3.6-27B 1</figcaption></figure>
+      <figure><img src="v2/qwen_2.png" alt="v2 screenshot Qwen3.6-27B 2" loading="lazy"><figcaption>Qwen3.6-27B 2</figcaption></figure>
+      <figure><img src="v2/qwen_3.png" alt="v2 screenshot Qwen3.6-27B 3" loading="lazy"><figcaption>Qwen3.6-27B 3</figcaption></figure>
+      <figure><img src="v2/qwen_4.png" alt="v2 screenshot Qwen3.6-27B 4" loading="lazy"><figcaption>Qwen3.6-27B 4</figcaption></figure>
+      <figure><img src="v2/qwen3.8_hermes.png" alt="v2 screenshot Qwen3.8-27B 1" loading="lazy"><figcaption>Qwen3.8-27B 1</figcaption></figure>
+    </div>
   </section>
 
   <section id="sonnet-5-v3">
     <h2>V3: Claude Sonnet 5 (High)</h2>
     <p>A run on Claude Sonnet 5 (High) was attempted for about $150 in tokens, near its launch. Sonnet 5 output was better than 27B class and free models by far, and some results were used to upgrade the benchmark to V3. The playable builds below are from that run.</p>
-     <div class="gallery">
-        <figure><img src="sonnet_5_v3/sonnet_1.png" alt="Claude Sonnet 5 v3 screenshot 1" loading="lazy"><figcaption>Claude Sonnet 5 · 1</figcaption></figure>
-        <figure><img src="sonnet_5_v3/sonnet_4.png" alt="Claude Sonnet 5 v3 screenshot 2" loading="lazy"><figcaption>Claude Sonnet 5 · 2</figcaption></figure>
-      </div>
+    <div class="gallery">
+      <figure><img src="sonnet_5_v3/sonnet_1.png" alt="Claude Sonnet 5 v3 screenshot 1" loading="lazy"><figcaption>Claude Sonnet 5 · 1</figcaption></figure>
+      <figure><img src="sonnet_5_v3/sonnet_4.png" alt="Claude Sonnet 5 v3 screenshot 2" loading="lazy"><figcaption>Claude Sonnet 5 · 2</figcaption></figure>
+    </div>
     <h3>Playable builds</h3>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Claude Sonnet 5 · Build 1</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_1/index.html" title="Claude Sonnet 5 · Build 1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Claude Sonnet 5 · Build 2</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_2/index.html" title="Claude Sonnet 5 · Build 2 — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Claude Sonnet 5 · Build 3</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_3/index.html" title="Claude Sonnet 5 · Build 3 — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
-      <p>After this, an example correctly parsed Level 1-1 start screen was added to the scaffolding directly, and the reference screenshot and analysis were removed.</p>
-      <p>Note that the provided pipe and mario rendering routines were initially incorrect, which is why benchmarks from here on have them correct pipes and mario sprites.</p>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Claude Sonnet 5 · Build 1</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_1/index.html" title="Claude Sonnet 5 · Build 1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Claude Sonnet 5 · Build 2</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_2/index.html" title="Claude Sonnet 5 · Build 2 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Claude Sonnet 5 · Build 3</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="sonnet_5_v3/mario_sonnet_3/index.html" title="Claude Sonnet 5 · Build 3 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
+    <p>After this, an example of a correctly parsed Level 1-1 start screen was added to the scaffolding directly, and the reference screenshot and analysis were removed.</p>
+    <p>Note that the provided pipe and Mario rendering routines were initially incorrect, which is why benchmarks from here on have correct pipes and Mario sprites.</p>
   </section>
 
   <section id="mario-k31">
     <h2>Kimi K3.1 (High)</h2>
-    <p>Kimi K3.1 struggled a lot, sort of in the same way as Qwen but got much further. I think its longer winding reasoning traces are similarly ill-adapted to the task of closely analyzing bit math and parsing data from assembly.</p>
-    <p>The run was ended when incorrect sprites were left alone, after taking some several hundreds of thousand of tokens and not yet implementing run animations.</p>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Kimi K3.1 (High)</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_k3.1_high/index.html" title="Kimi K3.1 (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
+    <p>Kimi K3.1 struggled a lot, sort of in the same way as Qwen, but got much further. I think its longer, winding reasoning traces are similarly ill-adapted to the task of closely analyzing bit math and parsing data from assembly.</p>
+    <p>The run was ended when incorrect sprites were left alone, after consuming several hundred thousand tokens and not yet implementing run animations.</p>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Kimi K3.1 (High)</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="mario_k3.1_high/index.html" title="Kimi K3.1 (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
   </section>
 
   <section id="mario-helium">
     <h2>Gemini Helium (Medium)</h2>
-    <p>A Helium medium run was attempted, and fared similarly as Kimi K3.1, but got a playable result for two bucks.</p>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Gemini Helium (Medium)</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_helium_medium/index.html" title="Gemini Helium (Medium) — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
+    <p>A Helium medium run was attempted and fared similarly to Kimi K3.1, but got a playable result for two bucks.</p>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Gemini Helium (Medium)</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="mario_helium_medium/index.html" title="Gemini Helium (Medium) — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
   </section>
 
   <section id="mario-neon">
     <h2>Gemini Neon (High)</h2>
-    <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details but Neon just blasted through the implementation. Total cost: $30. Total tokens: ~600k.</p>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Gemini Neon (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="Gemini Neon (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Gemini Neon (High)</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_neon_high/index.html" title="Gemini Neon (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
+    <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details, but Neon just blasted through the implementation. Total cost: $30. Total tokens: ~600k.</p>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Gemini Neon (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="Gemini Neon (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Gemini Neon (High)</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="mario_neon_high/index.html" title="Gemini Neon (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
   </section>
 
   <section id="mario-sol62">
     <h2>ChatGPT Sol 6.2 (High)</h2>
     <p>Sol is making basically an exact port, but I have to pay the current balance before they will rent me more tokens.</p>
-      <div class="game" data-game>
-        <div class="game-head"><h4>ChatGPT Sol 6.2 (High) · Movement</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_sol6.2_high_movement/index.html" title="ChatGPT Sol 6.2 (High) · Movement — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
-      <div class="game" data-game>
-        <div class="game-head"><h4>ChatGPT Sol 6.2 (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_sol6.2_high_level_1-1/index.html" title="ChatGPT Sol 6.2 (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
+    <div class="game" data-game>
+      <div class="game-head"><h4>ChatGPT Sol 6.2 (High) · Movement</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="mario_sol6.2_high_movement/index.html" title="ChatGPT Sol 6.2 (High) · Movement — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
+    <div class="game" data-game>
+      <div class="game-head"><h4>ChatGPT Sol 6.2 (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="mario_sol6.2_high_level_1-1/index.html" title="ChatGPT Sol 6.2 (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
   </section>
 
   <section id="muse-glimmer-1.5-30b">
     <h2>Muse Glimmer 1.5 30B</h2>
-    <p>Glimmer did very well for a 30B dense model at medium, but the result is getting ridiculous and the model isn't testing its results so I'll stop here.</p>
+    <p>Glimmer did very well for a 30B dense model at medium, but the result is getting ridiculous and the model isn't testing its results, so I'll stop here.</p>
     <p>An NVFP4 quantization with 500k+ context support has much more potential than Qwen, which needs to deal with context scaling/compaction as well as pixel and byte math details. Higher reasoning level results are pending.</p>
-      <div class="game" data-game>
-        <div class="game-head"><h4>Muse Glimmer 1.5 30B</h4><span class="badge" data-badge>Paused</span></div>
-        <iframe scrolling="no" src="mario_muse_glimmer_medium_level_1-1/index.html" title="Muse Glimmer 1.5 30B — playable" loading="lazy" tabindex="0" data-frame></iframe>
-        <p class="game-note"></p>
-      </div>
+    <div class="game" data-game>
+      <div class="game-head"><h4>Muse Glimmer 1.5 30B</h4><span class="badge" data-badge>Paused</span></div>
+      <iframe scrolling="no" src="mario_muse_glimmer_medium_level_1-1/index.html" title="Muse Glimmer 1.5 30B — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <p class="game-note"></p>
+    </div>
   </section>
 
   <section id="qwen3.8-27b">
     <h2>Qwen3.8 27B</h2>
-    <p>Qwen 3.8 27B still cannot implement a correct VRAM buffer and area parser, with the example scaffolding of the full rendered scene and detailed documentation only confusing things. It gets stuck in a loop after the first test render.</p>
+    <p>Qwen3.8 27B still cannot implement a correct VRAM buffer and area parser; the example scaffolding of the full rendered scene and detailed documentation only confuse things. It gets stuck in a loop after the first test render.</p>
     <div class="gallery">
       <figure><img src="v3/qwen3.8-27b.png" alt="v3 screenshot Qwen3.8 27B" loading="lazy"><figcaption>Qwen3.8 27B</figcaption></figure>
     </div>
