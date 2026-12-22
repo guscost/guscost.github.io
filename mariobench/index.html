@@ -167,6 +167,8 @@
       <p class="game-note"></p>
     </div>
     <p>After this, an example of a correctly parsed Level 1-1 start screen was added to the scaffolding directly, and the reference screenshot and analysis were removed.</p>
+    <p>Qwen charges right through the initial benchmarks until after the first context compaction (around 180k context was the sweet spot for my setup, quantizing kv cache at all made performance degrade around there or sooner).</p>
+    <p>When more scaffolding was added, the model was able to make a few incremental changes but tends to get stuck much more rapidly, meaning these models would not do much better with more documentation or scaffolding.</p>
     <p>Note that the provided pipe and Mario rendering routines were initially incorrect, which is why benchmarks from here on have correct pipes and Mario sprites.</p>
   </section>
 
@@ -193,7 +195,7 @@
 
   <section id="mario-neon">
     <h2>Gemini Neon (High)</h2>
-    <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details, but Neon just blasted through the implementation. Total cost: $30. Total tokens: ~600k.</p>
+    <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details, but this little maniac model just blasted through the implementation. Total cost: $30. Total tokens: ~600k.</p>
     <div class="game" data-game>
       <div class="game-head"><h4>Gemini Neon (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
       <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="Gemini Neon (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
@@ -223,8 +225,8 @@
 
   <section id="muse-glimmer-1.5-30b">
     <h2>Muse Glimmer 1.5 30B</h2>
-    <p>Glimmer did very well for a 30B dense model at medium, but the result is getting ridiculous and the model isn't testing its results, so I'll stop here.</p>
-    <p>An NVFP4 quantization with 500k+ context support has much more potential than Qwen, which needs to deal with context scaling/compaction as well as pixel and byte math details. Higher reasoning level results are pending.</p>
+    <p>Muse Glimmer did very well for a 30B dense model and with medium reasoning, but the result is getting ridiculous and the model isn't testing its results, so I'll stop here.</p>
+    <p>A lab-trained 4 bit quantization with 500k+ context support has much more potential than Qwen, which needs to deal with context scaling/compaction as well as pixel and byte math details. Higher reasoning level results are pending.</p>
     <div class="game" data-game>
       <div class="game-head"><h4>Muse Glimmer 1.5 30B</h4><span class="badge" data-badge>Paused</span></div>
       <iframe scrolling="no" src="mario_muse_glimmer_medium_level_1-1/index.html" title="Muse Glimmer 1.5 30B — playable" loading="lazy" tabindex="0" data-frame></iframe>
@@ -238,6 +240,11 @@
     <div class="gallery">
       <figure><img src="v3/qwen3.8-27b.png" alt="v3 screenshot Qwen3.8 27B" loading="lazy"><figcaption>Qwen3.8 27B</figcaption></figure>
     </div>
+  </section>
+
+  <section id="qwen3.8-27b">
+    <h2>Qwen4 35B A3B</h2>
+    <p>Qwen4 35B A3B got stuck in a loop of edit tool calling before the first test render. The dense model may perform better. I'm expecting performance similar to Muse Glimmer, but not much better.</p>
   </section>
 </main>
 <footer>MarioBench: Agent benchmarking by building 8-bit Mario</footer>
