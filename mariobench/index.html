@@ -59,14 +59,18 @@
 </div>
 <main>
   <section id="intro">
-    <h2>Introduction</h2>
-    <p>Inspired by <a href="https://pelicanbenchmark.com/">PelicanBench</a> and other non-standard benchmarking methods, this is a benchmark for evaluating an agent's ability to port 8-bit Mario correctly from raw disassembly, a detailed <a href="https://github.com/guscost/mariobench/blob/main/init/AGENTS.md">AGENTS.md</a> file, and basic scaffolding. The results are necessarily subjective, but there is a "playable" bar that only 100-param or more models pass before making mistakes, and some giant models like Kimi K3.1 do not succeed at all.</p>
-    <p>The agent is prompted "Continue" on every turn after the first, until either it outputs that it has finished the whole plan, or the result starts deviating from correct.</p>
+    <h2>Abstract</h2>
+    <p>Inspired by <a href="https://pelicanbenchmark.com/">PelicanBench</a> and other non-standard benchmarking methods, MarioBench is a benchmark for evaluating an agent's ability to port 8-bit Mario correctly from only the raw disassembly, a detailed <a href="https://github.com/guscost/mariobench/blob/main/init/AGENTS.md">AGENTS.md</a> file, and basic scaffolding. The results are necessarily subjective, but there is a "playable" bar that only frontier and at least Neon-class models can currently reach.</p>
+    <p>Qwen 27B and similar sized models struggle with transcribing bit math operations and exact byte values into JavaScript. Before the benchmark scaffolding included area parsing, these models were not able to produce the start screen correctly.</p>
+    <p>Muse 30B is able to get clearly further than Qwen 27B,even on medium reasoning level.</p>
+    <p>As for larger models, Sonnet 5-class might not be enough, Neon is able to power through an imperfect port, and Sol 6.2 is expected to complete a near-perfect rewrite.</p>
   </section>
 
   <section id="design">
-    <h2>Design</h2>
-    <p>The benchmark is run in a fresh copy of the "init" folder from the mariobench repository. AGENTS.md is pasted into the prompt and no other instruction is provided. Multimodal models can take screenshots, and all models can run Playwright code depending on the harness and tool calling success.</p>
+    <h2>Benchmark Design</h2>
+    <p>The benchmark is <a href="https://github.com/guscost/mariobench">here</a>, with <code>src/constants/chrBytes.ts</code> altered to contain the full CHR-ROM bytes.</p>
+    <p>Each run uses a fresh copy of the "init" folder from the mariobench repository. <a href="https://github.com/guscost/mariobench/blob/main/init/AGENTS.md">AGENTS.md</a> is pasted into the prompt and no other instruction is provided. Multimodal models can take screenshots, and all models can run Playwright code against the live game, but are not instructed to do so.</p>
+    <p>The agent is prompted "Continue" on every turn after the first, until either it outputs that it has finished the whole plan, or the result starts deviating from correct.</p>
   </section>
 
   <section id="v1">
@@ -140,7 +144,7 @@
   <section id="mario-k31">
     <h2>Kimi K3.1 (High)</h2>
     <p>Kimi K3.1 struggled a lot, sort of in the same way as Qwen but got much further. I think its longer winding reasoning traces are similarly ill-adapted to the task of closely analyzing bit math and parsing data from assembly.</p>
-    <p>The run was ended when the result drifted from a sensible game, after taking some several hundreds of thousand of tokens.</p>
+    <p>The run was ended when incorrect sprites were left alone, after taking some several hundreds of thousand of tokens and not yet implementing run animations.</p>
       <div class="game" data-game>
         <div class="game-head"><h4>Kimi K3.1 (High)</h4><span class="badge" data-badge>Paused</span></div>
         <iframe scrolling="no" src="mario_k3.1_high/index.html" title="Kimi K3.1 (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
@@ -160,7 +164,7 @@
 
   <section id="mario-neon">
     <h2>Gemini Neon (High)</h2>
-    <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details but Neon just blasted through the implementation. Total cost: $30.</p>
+    <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details but Neon just blasted through the implementation. Total cost: $30. Total tokens: ~600k.</p>
       <div class="game" data-game>
         <div class="game-head"><h4>Gemini Neon (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
         <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="Gemini Neon (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
@@ -191,12 +195,20 @@
   <section id="muse-glimmer-1.5-30b">
     <h2>Muse Glimmer 1.5 30B</h2>
     <p>Glimmer did very well for a 30B dense model at medium, but the result is getting ridiculous and the model isn't testing its results so I'll stop here.</p>
-    <p>Higher reasoning level results are pending.</p>
+    <p>An NVFP4 quantization with 500k+ context support has much more potential than Qwen, which needs to deal with context scaling/compaction as well as pixel and byte math details. Higher reasoning level results are pending.</p>
       <div class="game" data-game>
         <div class="game-head"><h4>Muse Glimmer 1.5 30B</h4><span class="badge" data-badge>Paused</span></div>
         <iframe scrolling="no" src="mario_muse_glimmer_medium_level_1-1/index.html" title="Muse Glimmer 1.5 30B — playable" loading="lazy" tabindex="0" data-frame></iframe>
         <p class="game-note"></p>
       </div>
+  </section>
+
+  <section id="qwen3.8-27b">
+    <h2>Qwen3.8 27B</h2>
+    <p>Qwen 3.8 27B still cannot implement a correct VRAM buffer and area parser, with the example scaffolding of the full rendered scene and detailed documentation only confusing things. It gets stuck in a loop after the first test render.</p>
+    <div class="gallery">
+      <figure><img src="v3/qwen3.8-27b.png" alt="v3 screenshot Qwen3.8 27B" loading="lazy"><figcaption>Qwen3.8 27B</figcaption></figure>
+    </div>
   </section>
 </main>
 <footer>MarioBench: Agent benchmarking by building 8-bit Mario</footer>
