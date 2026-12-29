@@ -1722,6 +1722,59 @@
   }
 
   // src/movie.ts
+  var POWER_ON_BOOT_FRAMES = 7;
+  function movieBootFrames(header) {
+    let newPpu;
+    let hasVersion = false;
+    let hasMovieVersion = false;
+    for (const [key, value] of Object.entries(header)) {
+      const lower = key.toLowerCase();
+      if (lower === "newppu") newPpu = value.trim();
+      else if (lower === "version") hasVersion = true;
+      else if (lower === "movieversion") hasMovieVersion = true;
+    }
+    if (newPpu === "0" || hasVersion && !hasMovieVersion && newPpu !== "1") {
+      return POWER_ON_BOOT_FRAMES + 1;
+    }
+    return POWER_ON_BOOT_FRAMES;
+  }
+  var MoviePlayer = class {
+    constructor(movie) {
+      this.frameIndex = 0;
+      this.movie = movie;
+      this.bootFrames = movieBootFrames(movie.header);
+      this.lagFramesRemaining = this.bootFrames;
+    }
+    get finished() {
+      return this.frameIndex >= this.movie.frames.length;
+    }
+    step(game, audio, callbacks) {
+      if (this.finished) return void 0;
+      const frame = this.movie.frames[this.frameIndex++];
+      if (frame.power) {
+        callbacks?.onPower?.();
+        this.lagFramesRemaining = Math.max(0, this.bootFrames - 1);
+        return { frame, ranNmi: false };
+      }
+      if (this.lagFramesRemaining > 0) {
+        this.lagFramesRemaining--;
+        return { frame, ranNmi: false };
+      }
+      if (frame.reset) {
+        game.reset();
+        callbacks?.onReset?.();
+      }
+      if (audio) {
+        game.stepWithAudio(frame.buttons, audio, frame.buttons2);
+      } else {
+        game.step(frame.buttons, false, frame.buttons2);
+      }
+      if (game.initializedAreaOnLastStep) {
+        this.lagFramesRemaining = 1;
+      }
+      return { frame, ranNmi: true };
+    }
+  };
   async function parseMovieFile(bytes, fileName) {
     if (isZipArchive(bytes)) {
       return parseBk2File(bytes);
@@ -4046,6 +4099,13 @@
   function nearFirebarPoint(a, b) {
     return Math.abs((a - b + 128 & 255) - 128) < 8;
   }
+  function limitedLeftBound(screenLeftX) {
+    const low = screenLeftX & 255;
+    const page = screenLeftX >> 8;
+    const added = low + 57;
+    const sub = (added & 255) - 72 - (added > 255 ? 0 : 1);
+    return page - (sub < 0 ? 1 : 0) << 8 | sub & 255;
+  }
   function koopaBox(x, y) {
     return { left: x + 2, top: y + 9, right: x + 14, bottom: y + 21 };
   }
@@ -4207,7 +4267,7 @@
           return;
         }
         this.falling = true;
-        if (this.state === "upsideDown") this.state = "knocked";
+        if (this.state === "upsideDown" || this.state === "stunned") this.state = "knocked";
       } else if (this.falling) {
         if (this.state === "walking" && this.id !== Goomba && playerX !== void 0 && (this.retainedStateOne ? this.retainedDirection === (playerX <= this.x ? Right_Dir : Left_Dir) : this.xSpeed < 0 !== playerX <= this.x)) this.turnAround();
         this.y = this.y & (belowScreen ? ~15 : 240) | 8;
@@ -4257,10 +4317,8 @@
       if (this.retainedDirection !== void 0) this.retainedDirection = this.xSpeed < 0 ? Left_Dir : Right_Dir;
     }
     stomp(revivalTimer) {
-      if (this.retainedStateOne) {
-        this.retainedStateOne = false;
-        this.falling = false;
-      }
+      this.retainedStateOne = false;
+      this.falling = false;
       this.state = "stunned";
       this.intervalTimer = revivalTimer;
     }
@@ -5926,7 +5984,7 @@
       let platformDisplacement = 0;
       this.lastScreenLeftX = screenLeftX;
       let screenRightX = screenLeftX + 255;
-      const outsideOrdinaryBounds = (x) => x < screenLeftX - 72 || x >= screenRightX + 72;
+      const outsideOrdinaryBounds = (x, leftMargin = 72) => x < screenLeftX - leftMargin || x >= screenRightX + 72;
       this.frame++;
       const phase = nmiFrame ?? this.frame;
       const evenContactFrame = (phase & 1) === 0;
@@ -6500,7 +6558,7 @@
             const spawnHammer = this.miscObjects && x >= 1 && x <= 247 ? () => this.spawnHammer(slot, enemy) : void 0;
             enemy.move(phase, playerX, random, this.randomBits[slot + 2], this.secondaryHardMode, spawnHammer);
           }
-          if (enemy.x < screenLeftX - 16 || enemy.x >= screenRightX + 72 || enemy.y >= 256) this.eraseSlot(slot);
+          if (enemy.x < limitedLeftBound(screenLeftX) || enemy.x >= screenRightX + 72 || enemy.y >= 256) this.eraseSlot(slot);
           else this.composeScorePopup(enemy, popupAlternateOffset);
           continue;
         }
@@ -6558,7 +6616,7 @@
         }
         if (enemy instanceof FirebarEnemy) {
           const x = enemy.x - screenLeftX;
-          if (x >= -7 && x <= 247) {
+          if (x >= 1 && x <= 255) {
             this.projectEnemyX(enemy.x, screenLeftX);
             enemy.stepRotation(areaPlayer?.isFrozen ?? false);
             this.enemyGraphicsScratch = enemy.spinState >> 8;
@@ -6696,7 +6754,7 @@
             this.checkHazardContact(enemy, player, player.overlapsBox(enemy.collisionBox));
           }
           if (!enemy.defeated && areaPlayer) enemy.step(phase, areaPlayer);
-          if (enemy.x < screenLeftX - 16) this.eraseSlot(slot);
+          if (enemy.x < limitedLeftBound(screenLeftX)) this.eraseSlot(slot);
           else this.composeScorePopup(enemy, ownOffset, linked);
           continue;
         }
@@ -6704,7 +6762,7 @@
           if (!special) this.inheritReleasedDuplicateScore(slot, enemy);
           const freezeSource = special ? areaPlayer : player;
           this.enemyGraphicsScratch = enemy.id;
-          if (!special && intervalTick && enemy.intervalTimer > 0) enemy.intervalTimer--;
+          if (!special && (sharedIntervalTick ?? intervalTick) && enemy.intervalTimer > 0) enemy.intervalTimer--;
           const sprite = enemy.sprite(screenLeftX, phase, freezeSource?.isFrozen ?? false);
           this.enemyRelativeX = sprite.x & 255;
           enemy.screenX = sprite.x;
@@ -6728,7 +6786,7 @@
           enemy.collisionBox = enemy.state !== "defeated" && boxInView ? special ? clipEnemyBox(enemy.box(), screenLeftX) : enemy.box() : void 0;
           if (special || !freezeSource?.isFrozen) {
             const beforeTerrainY = enemy.y;
-            const backgroundHit = !enemy.flattened && enemy.state !== "defeated" ? enemy.checkBackground(this.blocks, areaPlayer?.x, special && this.areaType === AreaType.Water) : void 0;
+            const backgroundHit = enemy.state !== "defeated" ? enemy.checkBackground(this.blocks, areaPlayer?.x, special && this.areaType === AreaType.Water) : void 0;
             if (backgroundHit === "struckBlock") {
               if (enemy.id === Goomba) this.queueSquareOneCue?.(Sfx_EnemySmack);
               if (special) this.queuePoints(enemy, 1, beforeTerrainY, this.enemyRelativeX);
@@ -6742,10 +6800,10 @@
                 this.checkPlayerContact(enemy, enemy.collisionBox, player, special);
               }
             }
-            if (!enemy.flattened && !freezeSource?.isFrozen) enemy.move(phase);
+            if (!freezeSource?.isFrozen) enemy.move(phase);
           }
-          const outsideBounds = special || enemy.id === DummyEnemy ? outsidePowerUpBounds(enemy.x, screenLeftX, special) : outsideOrdinaryBounds(enemy.x);
-          if (erasedByBottomMask || !player?.isFrozen && enemy.flattened && enemy.intervalTimer === 14 || outsideBounds || !special && enemy.y >= 256) {
+          const outsideBounds = special || enemy.id === DummyEnemy ? outsidePowerUpBounds(enemy.x, screenLeftX, special) : outsideOrdinaryBounds(enemy.x, enemy.id < PiranhaPlant ? 73 : 72);
+          if (erasedByBottomMask || !player?.isFrozen && enemy.id === Goomba && enemy.restingShell && enemy.intervalTimer === 14 || outsideBounds || !special && enemy.y >= 256) {
             this.eraseSlot(slot);
           } else this.composeNormalEnemyScore(slot, enemy, ownOffset, popupAlternateOffset);
         } else if (canLoadEnemies) {
@@ -6900,7 +6958,10 @@
             continue;
           }
           if (record.kind === "enemy" && record.id >= FirstShortFirebar && record.id <= LastShortFirebar) {
-            this.slots[slot] = new FirebarEnemy(record.id, record.x, record.y, slot);
+            const bar = new FirebarEnemy(record.id, record.x, record.y, slot);
+            const residue = this.retiredEnemyMotion[slot];
+            if (residue) bar.spinState = (residue.ySpeed & 31) << 8;
+            this.slots[slot] = bar;
             continue;
           }
           if (record.kind === "enemy" && record.id === WarpZoneObject) {
@@ -6924,27 +6985,59 @@
             continue;
           }
           if (record.kind === "enemy" && record.id === RedParatroopa) {
-            this.slots[slot] = new RedParatroopaEnemy(record.x, record.y);
+            const troopa = new RedParatroopaEnemy(record.x, record.y);
+            const residue = this.retiredEnemyMotion[slot];
+            if (residue) {
+              troopa.xPositionFraction = residue.xPositionFraction;
+              troopa.yPositionFraction = residue.yPositionFraction;
+            }
+            this.slots[slot] = troopa;
             continue;
           }
           if (record.kind === "enemy" && record.id === GreenParatroopaJump) {
-            this.slots[slot] = new BouncingParatroopaEnemy(record.x, record.y);
+            const troopa = new BouncingParatroopaEnemy(record.x, record.y);
+            const residue = this.retiredEnemyMotion[slot];
+            if (residue) {
+              troopa.xPositionFraction = residue.xPositionFraction;
+              troopa.yPositionFraction = residue.yPositionFraction;
+              troopa.ySpeed = residue.ySpeed;
+              troopa.yMoveForce = residue.yMoveForce;
+            }
+            this.slots[slot] = troopa;
             continue;
           }
           if (record.kind === "enemy" && record.id === GreenParatroopaFly) {
-            this.slots[slot] = new FlyingParatroopaEnemy(record.x, record.y);
+            const troopa = new FlyingParatroopaEnemy(record.x, record.y);
+            const residue = this.retiredEnemyMotion[slot];
+            if (residue) {
+              troopa.xPositionFraction = residue.xPositionFraction;
+              troopa.yPositionFraction = residue.yPositionFraction;
+            }
+            this.slots[slot] = troopa;
             continue;
           }
           const id = record.id === Goomba && this.primaryHardMode ? BuzzyBeetle : record.id;
           if (id !== Goomba && id !== GreenKoopa && id !== RedKoopa && id !== BuzzyBeetle) continue;
           if (record.kind === "enemy") {
-            this.slots[slot] = new NormalEnemy(id, record.x, record.y + 8, this.normalWalkingSpeed);
+            const spawned = new NormalEnemy(id, record.x, record.y + 8, this.normalWalkingSpeed);
+            const residue = this.retiredEnemyMotion[slot];
+            if (residue) {
+              spawned.xPositionFraction = residue.xPositionFraction;
+              spawned.yPositionFraction = residue.yPositionFraction;
+            }
+            this.slots[slot] = spawned;
           } else {
             let count = 0;
             for (let i = 0; i < ORDINARY_ENEMY_SLOTS && count < record.count; i++) {
               if (this.slots[i] !== void 0) continue;
               this.fireballBoxMasked[i] = 1;
-              this.slots[i] = new NormalEnemy(id, screenRightX + count * 24, record.y + 8, this.normalWalkingSpeed);
+              const spawned = new NormalEnemy(id, screenRightX + count * 24, record.y + 8, this.normalWalkingSpeed);
+              const residue = this.retiredEnemyMotion[i];
+              if (residue) {
+                spawned.xPositionFraction = residue.xPositionFraction;
+                spawned.yPositionFraction = residue.yPositionFraction;
+              }
+              this.slots[i] = spawned;
               count++;
             }
           }
@@ -6972,6 +7065,8 @@
       }
       this.unreservedFirebarTails.delete(duplicateSlot);
       const bar = new FirebarEnemy(LongFirebar, x, y, slot, duplicateSlot, tail);
+      const residue = this.retiredEnemyMotion[slot];
+      if (residue) bar.spinState = (residue.ySpeed & 31) << 8;
       bar.bowserRear = rear;
       return bar;
     }
@@ -7922,17 +8017,19 @@
           y: enemy.y
         };
       } else if (typeof enemy === "object" && "x" in enemy && "y" in enemy) {
-        const xSpeed = "xSpeed" in enemy ? enemy.xSpeed : 0;
+        const previous = this.retiredEnemyMotion[slot];
+        const xSpeed = enemy instanceof FirebarEnemy ? signedByte(enemy.spinState & 255) : "xSpeed" in enemy ? enemy.xSpeed : previous?.xSpeed ?? 0;
+        const ySpeed = enemy instanceof FirebarEnemy ? enemy.spinState >> 8 & 31 : "ySpeed" in enemy ? enemy.ySpeed : previous?.ySpeed ?? 0;
         const boundBoxControl = "boundBoxControl" in enemy ? enemy.boundBoxControl : enemy instanceof RetainerEnemy || enemy instanceof Vine ? 0 : enemy instanceof BowserEnemy || enemy instanceof OccupiedBowserRear ? 10 : enemy instanceof HammerBroEnemy ? 11 : 9;
         this.retiredEnemyMotion[slot] = {
           x: enemy.x,
           y: enemy.y,
           xSpeed,
           boundBoxControl,
-          xPositionFraction: "xPositionFraction" in enemy ? enemy.xPositionFraction : 0,
-          yPositionFraction: "yPositionFraction" in enemy ? enemy.yPositionFraction : 0,
-          ySpeed: "ySpeed" in enemy ? enemy.ySpeed : 0,
-          yMoveForce: "yMoveForce" in enemy ? enemy.yMoveForce : 0,
+          xPositionFraction: "xPositionFraction" in enemy ? enemy.xPositionFraction : previous?.xPositionFraction ?? 0,
+          yPositionFraction: "yPositionFraction" in enemy ? enemy.yPositionFraction : previous?.yPositionFraction ?? 0,
+          ySpeed,
+          yMoveForce: "yMoveForce" in enemy ? enemy.yMoveForce : previous?.yMoveForce ?? 0,
           movingDirection: enemy instanceof FlyingCheepCheepEnemy && enemy.retainedDirection !== void 0 ? enemy.retainedDirection : koopa?.movingDirection ?? ("movingDirection" in enemy ? enemy.movingDirection : xSpeed < 0 ? Left_Dir : Right_Dir)
         };
       }
@@ -7977,6 +8074,7 @@
       if (this.areaType === AreaType.Water) {
         player.takeEnemyHit();
       } else if (enemy.restingShell || enemy.state === "knocked") {
+        if (enemy.id === Goomba) return;
         enemy.kick(player.x);
         const scoreIndex = enemy.intervalTimer < 3 ? KICK_POINTS[enemy.intervalTimer] : 3 + player.stompChain;
         this.queuePoints(enemy, scoreIndex, enemy.y, popupX);
@@ -10331,6 +10429,7 @@
       this.intermissionSetupTicks = 0;
       this.uploadedPlayfield = "full";
       this.areaInitializationSilencePending = false;
+      this.areaInitializedSinceStep = false;
       this.postPreloadScreenTicks = 0;
       this.timeUpExitPending = false;
       this.gameOverSetupPending = false;
@@ -10528,7 +10627,20 @@
       this.attempt.resolveMusicGates(audio.eventMusicActive);
       return cues;
     }
+    get initializedAreaOnLastStep() {
+      return this.areaInitializedSinceStep;
+    }
+    /** Sets post-InitializeGame title state right before the first ScreenRoutines NMI on hardware power-on. */
+    preparePowerOnTitle() {
+      this.screen = "title";
+      this.intervalControl = INTERVAL_TIMER_RELOAD;
+      this.frameCounter = 0;
+      this.randomRegister.set(createRandomRegister());
+      advanceRandomRegister(this.randomRegister);
+      this.areaInitializedSinceStep = false;
+    }
     advance(buttons, buttons2 = 0) {
+      this.areaInitializedSinceStep = false;
       const cues = this.advanceGameplay(buttons, buttons2);
       if (!cues) return;
       if (cues.squareOne !== void 0 || cues.squareTwo !== void 0 || cues.noise !== void 0 || cues.eventMusic !== void 0 || cues.areaMusic !== void 0 && cues.areaMusic !== Silence) {
@@ -10774,6 +10886,7 @@
     initializeAreaTiming() {
       this.frameCounter = 0;
       this.joypadMenuMask = 0;
+      this.areaInitializedSinceStep = true;
       return { areaMusic: Silence };
     }
     stepAreaPreload() {
@@ -11052,6 +11165,7 @@
     constructor() {
       this.entries = [];
       this.totalFrames = 0;
+      this.powerOnBoot = false;
     }
     get frameCount() {
       return this.totalFrames;
@@ -11071,20 +11185,22 @@
         this.entries.push("R");
       }
     }
-    clear() {
+    clear(powerOnBoot = false) {
       this.entries = [];
       this.totalFrames = 0;
+      this.powerOnBoot = powerOnBoot;
     }
     cloneEntries() {
       return this.entries.map((entry) => entry === "R" ? "R" : [entry[0], entry[1]]);
     }
-    restore(entries) {
+    restore(entries, powerOnBoot = false) {
       this.entries = entries.map((entry) => entry === "R" ? "R" : [entry[0], entry[1]]);
       let frames = 0;
       for (const entry of this.entries) {
         if (entry !== "R") frames += entry[1];
       }
       this.totalFrames = frames;
+      this.powerOnBoot = powerOnBoot;
     }
   };
   function parseQuicksaveData(raw) {
@@ -11121,6 +11237,7 @@
       savedAt: typeof record.savedAt === "number" ? record.savedAt : 0,
       world: typeof record.world === "number" ? record.world : 0,
       level: typeof record.level === "number" ? record.level : 0,
+      ...record.powerOnBoot === true ? { powerOnBoot: true } : {},
       entries
     };
   }
@@ -11131,6 +11248,7 @@
       savedAt: Date.now(),
       world: meta.world,
       level: meta.level,
+      ...history.powerOnBoot ? { powerOnBoot: true } : {},
       entries: history.cloneEntries()
     };
     storage.setItem(quicksaveStorageKey(slot), JSON.stringify(data));
@@ -11143,7 +11261,8 @@
   }
   function replayQuicksave(data, titleArea, areaTracks, eventTracks) {
     const game = new WorldOneGame(titleArea);
-    game.screen = "title";
+    if (data.powerOnBoot) game.preparePowerOnTitle();
+    else game.screen = "title";
     const audio = new GameAudio(areaTracks, eventTracks);
     for (const entry of data.entries) {
       if (entry === "R") {
@@ -12055,7 +12174,7 @@
     let lastStatusText = "";
     function updatePlaybackStatus() {
       if (!statusMessage || !activeMovie || statusTimeout !== void 0) return;
-      const text = `Playing ${activeMovie.name} (${activeMovie.frameIndex} / ${activeMovie.movie.frames.length}) \xB7 Esc to stop`;
+      const text = `Playing ${activeMovie.name} (${activeMovie.player.frameIndex} / ${activeMovie.player.movie.frames.length}) \xB7 Esc to stop`;
       if (text !== lastStatusText) {
         statusMessage.textContent = text;
         lastStatusText = text;
@@ -12101,12 +12220,12 @@
     }
     function coldBootGame() {
       const nextGame = new WorldOneGame(titleArea);
-      nextGame.screen = "title";
+      nextGame.preparePowerOnTitle();
       const nextAudio = new GameAudio(areaMusicTracks, eventMusicTracks);
       nextAudio.transferAudioContextFrom(gameAudio);
       game = nextGame;
       gameAudio = nextAudio;
-      inputHistory.clear();
+      inputHistory.clear(true);
       syncRendererState();
     }
     function stopMovie(message) {
@@ -12119,7 +12238,7 @@
         const bytes = new Uint8Array(await file.arrayBuffer());
         const movie = await parseMovieFile(bytes, file.name);
         coldBootGame();
-        activeMovie = { name: file.name, movie, frameIndex: 0 };
+        activeMovie = { name: file.name, player: new MoviePlayer(movie) };
         elapsed = 0;
         previousFrameTime = performance.now();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -12151,7 +12270,7 @@
         replayed.audio.transferAudioContextFrom(gameAudio);
         game = replayed.game;
         gameAudio = replayed.audio;
-        inputHistory.restore(saved.entries);
+        inputHistory.restore(saved.entries, saved.powerOnBoot === true);
         syncRendererState();
         elapsed = 0;
         previousFrameTime = performance.now();
@@ -12212,7 +12331,7 @@
       }
       if (event.code === "Escape" && !event.ctrlKey && activeMovie) {
         event.preventDefault();
-        stopMovie(`Stopped ${activeMovie.name} at frame ${activeMovie.frameIndex}`);
+        stopMovie(`Stopped ${activeMovie.name} at frame ${activeMovie.player.frameIndex}`);
         return;
       }
       const slotMatch = /^Digit([1-9])$/.exec(event.code);
@@ -12243,21 +12362,17 @@
       for (const button of pressedKeys2.values()) buttons2 |= button;
       while (elapsed >= gameFrameMs) {
         if (activeMovie) {
-          if (activeMovie.frameIndex < activeMovie.movie.frames.length) {
-            const frame = activeMovie.movie.frames[activeMovie.frameIndex++];
-            if (frame.power) {
-              coldBootGame();
-            } else if (frame.reset) {
-              game.reset();
-              inputHistory.recordReset();
-            }
-            game.stepWithAudio(frame.buttons, gameAudio, frame.buttons2);
-            inputHistory.recordFrame(frame.buttons, frame.buttons2);
+          const result = activeMovie.player.step(game, gameAudio, {
+            onPower: coldBootGame,
+            onReset: () => inputHistory.recordReset()
+          });
+          if (result?.ranNmi) {
+            inputHistory.recordFrame(result.frame.buttons, result.frame.buttons2);
           }
-          if (activeMovie.frameIndex >= activeMovie.movie.frames.length) {
-            const { name, movie } = activeMovie;
+          if (activeMovie.player.finished) {
+            const { name, player } = activeMovie;
             activeMovie = void 0;
-            showStatus(`Movie finished: ${name} (${movie.frames.length} frames)`);
+            showStatus(`Movie finished: ${name} (${player.movie.frames.length} frames)`);
           } else {
             updatePlaybackStatus();
           }
