@@ -1531,6 +1531,218 @@
     };
   }
 
+  // src/fm2.ts
+  var FM2_GAMEPAD_BITS = [
+    Right_Dir,
+    Left_Dir,
+    Down_Dir,
+    Up_Dir,
+    Start_Button,
+    Select_Button,
+    B_Button,
+    A_Button
+  ];
+  var SI_GAMEPAD = 1;
+  var SI_ZAPPER = 2;
+  function getHeaderValue(header, key) {
+    const target = key.toLowerCase();
+    for (const [k, v] of Object.entries(header)) {
+      if (k.toLowerCase() === target) return v;
+    }
+    return void 0;
+  }
+  function getHeaderInt(header, key) {
+    const value = getHeaderValue(header, key);
+    if (value === void 0) return void 0;
+    const parsed = Number.parseInt(value, 10);
+    return Number.isNaN(parsed) ? void 0 : parsed;
+  }
+  function parseFm2GamepadText(column) {
+    let buttons = 0;
+    const len = Math.min(column.length, FM2_GAMEPAD_BITS.length);
+    for (let i = 0; i < len; i++) {
+      const ch = column[i];
+      if (ch !== "." && ch !== " ") buttons |= FM2_GAMEPAD_BITS[i];
+    }
+    return buttons;
+  }
+  function decodeFm2BinaryGamepad(byte) {
+    let buttons = 0;
+    if (byte & 1) buttons |= A_Button;
+    if (byte & 2) buttons |= B_Button;
+    if (byte & 4) buttons |= Select_Button;
+    if (byte & 8) buttons |= Start_Button;
+    if (byte & 16) buttons |= Up_Dir;
+    if (byte & 32) buttons |= Down_Dir;
+    if (byte & 64) buttons |= Left_Dir;
+    if (byte & 128) buttons |= Right_Dir;
+    return buttons;
+  }
+  function findInputLogOffset(bytes) {
+    let offset = 0;
+    if (bytes.byteLength >= 3 && bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191) {
+      offset = 3;
+    }
+    while (offset < bytes.byteLength) {
+      if (bytes[offset] === 124) return offset;
+      const nl = bytes.indexOf(10, offset);
+      if (nl < 0) return -1;
+      offset = nl + 1;
+    }
+    return -1;
+  }
+  function parseFm2Header(text) {
+    const header = {};
+    for (const rawLine of text.split(/\r?\n/)) {
+      if (rawLine.startsWith("|")) break;
+      const line = rawLine.trim();
+      if (!line) continue;
+      const match = /^(\S+)(?:\s+(.*))?$/.exec(line);
+      if (match) header[match[1]] = (match[2] ?? "").trim();
+    }
+    return header;
+  }
+  function assertSupportedFm2Header(header) {
+    const savestate = getHeaderValue(header, "savestate");
+    const startsFromSavestate = getHeaderValue(header, "startsFromSavestate");
+    if (savestate !== void 0 && savestate.length > 0 || startsFromSavestate === "1") {
+      throw new Error("FM2 movies that start from a savestate are not supported.");
+    }
+  }
+  function parseFm2Text(text) {
+    const header = parseFm2Header(text);
+    assertSupportedFm2Header(header);
+    const fourscore = getHeaderInt(header, "fourscore") === 1;
+    const port0 = getHeaderInt(header, "port0") ?? SI_GAMEPAD;
+    const port1 = getHeaderInt(header, "port1") ?? SI_GAMEPAD;
+    const maxFrames = getHeaderInt(header, "length");
+    const p1Enabled = fourscore || port0 === SI_GAMEPAD;
+    const p2Enabled = fourscore || port1 === SI_GAMEPAD;
+    const frames = [];
+    for (const rawLine of text.split(/\r?\n/)) {
+      if (maxFrames !== void 0 && maxFrames >= 0 && frames.length >= maxFrames) break;
+      const line = rawLine.replace(/\r$/, "");
+      if (!line.startsWith("|")) continue;
+      const trimmedEnd = line.trimEnd();
+      const inner = trimmedEnd.endsWith("|") ? trimmedEnd.slice(1, -1) : line.slice(1);
+      const columns = inner.split("|");
+      if (columns.length < 2) continue;
+      const command = Number.parseInt(columns[0].trim(), 10);
+      if (Number.isNaN(command)) continue;
+      const reset = (command & 1) !== 0;
+      const power = (command & 2) !== 0;
+      const buttons = p1Enabled && columns[1] !== void 0 ? parseFm2GamepadText(columns[1]) : 0;
+      const buttons2 = p2Enabled && columns[2] !== void 0 ? parseFm2GamepadText(columns[2]) : 0;
+      frames.push({ buttons, buttons2, power, reset });
+    }
+    if (frames.length === 0) {
+      throw new Error("FM2 file contains no input frames.");
+    }
+    return { frames, header };
+  }
+  function portBinarySize(portType) {
+    if (portType === SI_GAMEPAD) return 1;
+    if (portType === SI_ZAPPER) return 12;
+    return 0;
+  }
+  function parseFm2Binary(bytes, inputOffset, header) {
+    const fourscore = getHeaderInt(header, "fourscore") === 1;
+    const port0 = getHeaderInt(header, "port0") ?? SI_GAMEPAD;
+    const port1 = getHeaderInt(header, "port1") ?? SI_GAMEPAD;
+    const maxFrames = getHeaderInt(header, "length");
+    const recordSize = fourscore ? 1 + 4 : 1 + portBinarySize(port0) + portBinarySize(port1);
+    const dataStart = inputOffset + 1;
+    const availableRecords = Math.floor(Math.max(0, bytes.byteLength - dataStart) / recordSize);
+    const frameCount = maxFrames !== void 0 && maxFrames >= 0 ? Math.min(availableRecords, maxFrames) : availableRecords;
+    const frames = [];
+    let cursor = dataStart;
+    for (let i = 0; i < frameCount; i++) {
+      const command = bytes[cursor++];
+      const reset = (command & 1) !== 0;
+      const power = (command & 2) !== 0;
+      let buttons = 0;
+      let buttons2 = 0;
+      if (fourscore) {
+        buttons = decodeFm2BinaryGamepad(bytes[cursor]);
+        buttons2 = decodeFm2BinaryGamepad(bytes[cursor + 1]);
+        cursor += 4;
+      } else {
+        if (port0 === SI_GAMEPAD) buttons = decodeFm2BinaryGamepad(bytes[cursor]);
+        cursor += portBinarySize(port0);
+        if (port1 === SI_GAMEPAD) buttons2 = decodeFm2BinaryGamepad(bytes[cursor]);
+        cursor += portBinarySize(port1);
+      }
+      frames.push({ buttons, buttons2, power, reset });
+    }
+    if (frames.length === 0) {
+      throw new Error("FM2 file contains no input frames.");
+    }
+    return { frames, header };
+  }
+  var FM2_HEADER_KEYS = /* @__PURE__ */ new Set([
+    "version",
+    "emuversion",
+    "rerecordcount",
+    "palflag",
+    "romfilename",
+    "romchecksum",
+    "guid",
+    "fourscore",
+    "port0",
+    "port1",
+    "port2"
+  ]);
+  function isFm2Content(bytes) {
+    const inputOffset = findInputLogOffset(bytes);
+    if (inputOffset < 0) return false;
+    const decoder = new TextDecoder("utf-8");
+    const headerText = decoder.decode(bytes.subarray(0, inputOffset));
+    const header = parseFm2Header(headerText);
+    for (const key of Object.keys(header)) {
+      if (FM2_HEADER_KEYS.has(key.toLowerCase())) return true;
+    }
+    const lineEnd = bytes.indexOf(10, inputOffset);
+    const firstFrameLine = decoder.decode(
+      bytes.subarray(inputOffset, lineEnd < 0 ? Math.min(bytes.byteLength, inputOffset + 128) : lineEnd)
+    );
+    return /^\|\s*\d+\|/.test(firstFrameLine);
+  }
+  function parseFm2File(bytes) {
+    const inputOffset = findInputLogOffset(bytes);
+    if (inputOffset < 0) {
+      throw new Error("Invalid FM2 file: missing input log.");
+    }
+    const decoder = new TextDecoder("utf-8");
+    const header = parseFm2Header(decoder.decode(bytes.subarray(0, inputOffset)));
+    assertSupportedFm2Header(header);
+    if (getHeaderInt(header, "binary") === 1) {
+      return parseFm2Binary(bytes, inputOffset, header);
+    }
+    return parseFm2Text(decoder.decode(bytes));
+  }
+
+  // src/movie.ts
+  async function parseMovieFile(bytes, fileName) {
+    if (isZipArchive(bytes)) {
+      return parseBk2File(bytes);
+    }
+    const lowerName = fileName?.toLowerCase() ?? "";
+    if (lowerName.endsWith(".fm2")) {
+      return parseFm2File(bytes);
+    }
+    if (lowerName.endsWith(".bk2")) {
+      return parseBk2File(bytes);
+    }
+    const text = new TextDecoder("utf-8").decode(bytes);
+    if (text.includes("LogKey:") || text.includes("[Input]")) {
+      return parseBk2File(bytes);
+    }
+    if (isFm2Content(bytes)) {
+      return parseFm2File(bytes);
+    }
+    throw new Error("Unsupported movie file: expected a .bk2, .fm2, or Input Log.txt file.");
+  }
+
   // src/constants/gameTimers.ts
   var NTSC_FRAME_RATE = 60.0988;
   var INTERVAL_TIMER_RELOAD = 20;
@@ -11751,7 +11963,7 @@
   var romUploadButton = document.getElementById("rom-upload-button");
   var romFileInput = document.getElementById("rom-file-input");
   var romError = document.getElementById("rom-error");
-  var bk2FileInput = document.getElementById("bk2-file-input");
+  var movieFileInput = document.getElementById("movie-file-input");
   var statusMessage = document.getElementById("status-message");
   var scriptSrc = document.currentScript?.src;
   var defaultRomUrl = new URL("smb.nes", scriptSrc || window.location.href).href;
@@ -11838,12 +12050,12 @@
     let displayedScreen;
     const hud = { nametable: statusBar, tileRows: 4 };
     const inputHistory = new InputHistory();
-    let activeBk2;
+    let activeMovie;
     let statusTimeout;
     let lastStatusText = "";
     function updatePlaybackStatus() {
-      if (!statusMessage || !activeBk2 || statusTimeout !== void 0) return;
-      const text = `Playing ${activeBk2.name} (${activeBk2.frameIndex} / ${activeBk2.movie.frames.length}) \xB7 Esc to stop`;
+      if (!statusMessage || !activeMovie || statusTimeout !== void 0) return;
+      const text = `Playing ${activeMovie.name} (${activeMovie.frameIndex} / ${activeMovie.movie.frames.length}) \xB7 Esc to stop`;
       if (text !== lastStatusText) {
         statusMessage.textContent = text;
         lastStatusText = text;
@@ -11864,7 +12076,7 @@
       if (!options.persist && text.length > 0) {
         statusTimeout = window.setTimeout(() => {
           statusTimeout = void 0;
-          if (activeBk2) {
+          if (activeMovie) {
             updatePlaybackStatus();
           } else if (statusMessage) {
             statusMessage.textContent = "";
@@ -11897,23 +12109,23 @@
       inputHistory.clear();
       syncRendererState();
     }
-    function stopBk2(message) {
-      if (!activeBk2) return;
-      activeBk2 = void 0;
+    function stopMovie(message) {
+      if (!activeMovie) return;
+      activeMovie = void 0;
       showStatus(message ?? "");
     }
-    async function handleBk2File(file) {
+    async function handleMovieFile(file) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const movie = await parseBk2File(bytes);
+        const movie = await parseMovieFile(bytes, file.name);
         coldBootGame();
-        activeBk2 = { name: file.name, movie, frameIndex: 0 };
+        activeMovie = { name: file.name, movie, frameIndex: 0 };
         elapsed = 0;
         previousFrameTime = performance.now();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         showStatus(`Playing ${file.name} (0 / ${movie.frames.length}) \xB7 Esc to stop`, { persist: true });
       } catch (error) {
-        showStatus(error instanceof Error ? error.message : "Failed to load BK2 script.", { error: true });
+        showStatus(error instanceof Error ? error.message : "Failed to load movie file.", { error: true });
       }
     }
     function handleQuickSave(slot) {
@@ -11934,7 +12146,7 @@
           showStatus(`Slot ${slot} is empty`);
           return;
         }
-        stopBk2();
+        stopMovie();
         const replayed = replayQuicksave(saved, titleArea, areaMusicTracks, eventMusicTracks);
         replayed.audio.transferAudioContextFrom(gameAudio);
         game = replayed.game;
@@ -11948,10 +12160,10 @@
         showStatus(error instanceof Error ? `Failed to load slot ${slot}: ${error.message}` : `Failed to load slot ${slot}.`, { error: true });
       }
     }
-    bk2FileInput?.addEventListener("change", () => {
-      const file = bk2FileInput.files?.[0];
-      bk2FileInput.value = "";
-      if (file) void handleBk2File(file);
+    movieFileInput?.addEventListener("change", () => {
+      const file = movieFileInput.files?.[0];
+      movieFileInput.value = "";
+      if (file) void handleMovieFile(file);
     });
     gameContainer?.addEventListener("dragover", (event) => {
       event.preventDefault();
@@ -11964,7 +12176,7 @@
       event.preventDefault();
       gameContainer.classList.remove("drag-over");
       const file = event.dataTransfer?.files?.[0];
-      if (file) void handleBk2File(file);
+      if (file) void handleMovieFile(file);
     });
     const pressedKeys = /* @__PURE__ */ new Map();
     const pressedKeys2 = /* @__PURE__ */ new Map();
@@ -11986,7 +12198,7 @@
       if (event.repeat || event.altKey || event.metaKey) return;
       if (event.code === "KeyR" && !event.ctrlKey) {
         event.preventDefault();
-        stopBk2();
+        stopMovie();
         game.reset();
         inputHistory.recordReset();
         return;
@@ -11995,12 +12207,12 @@
         event.preventDefault();
         if (event.isTrusted) void gameAudio.activate().catch(() => {
         });
-        bk2FileInput?.click();
+        movieFileInput?.click();
         return;
       }
-      if (event.code === "Escape" && !event.ctrlKey && activeBk2) {
+      if (event.code === "Escape" && !event.ctrlKey && activeMovie) {
         event.preventDefault();
-        stopBk2(`Stopped ${activeBk2.name} at frame ${activeBk2.frameIndex}`);
+        stopMovie(`Stopped ${activeMovie.name} at frame ${activeMovie.frameIndex}`);
         return;
       }
       const slotMatch = /^Digit([1-9])$/.exec(event.code);
@@ -12030,9 +12242,9 @@
       for (const button of pressedKeys.values()) buttons |= button;
       for (const button of pressedKeys2.values()) buttons2 |= button;
       while (elapsed >= gameFrameMs) {
-        if (activeBk2) {
-          if (activeBk2.frameIndex < activeBk2.movie.frames.length) {
-            const frame = activeBk2.movie.frames[activeBk2.frameIndex++];
+        if (activeMovie) {
+          if (activeMovie.frameIndex < activeMovie.movie.frames.length) {
+            const frame = activeMovie.movie.frames[activeMovie.frameIndex++];
             if (frame.power) {
               coldBootGame();
             } else if (frame.reset) {
@@ -12042,10 +12254,10 @@
             game.stepWithAudio(frame.buttons, gameAudio, frame.buttons2);
             inputHistory.recordFrame(frame.buttons, frame.buttons2);
           }
-          if (activeBk2.frameIndex >= activeBk2.movie.frames.length) {
-            const { name, movie } = activeBk2;
-            activeBk2 = void 0;
-            showStatus(`BK2 finished: ${name} (${movie.frames.length} frames)`);
+          if (activeMovie.frameIndex >= activeMovie.movie.frames.length) {
+            const { name, movie } = activeMovie;
+            activeMovie = void 0;
+            showStatus(`Movie finished: ${name} (${movie.frames.length} frames)`);
           } else {
             updatePlaybackStatus();
           }
