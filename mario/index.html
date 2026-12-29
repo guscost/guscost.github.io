@@ -30,12 +30,161 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 14px;
-      padding: 20px;
       background: #111;
       color: #f4f4f4;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .stage {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+    }
+    .config-panel {
+      width: min(100% - 40px, 560px);
+      margin: 0 auto 48px;
+      padding: 20px;
+      background: #181818;
+      border: 1px solid #2b2b2b;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .config-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .config-header h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .config-header p {
+      margin: 0;
+      font-size: 0.78rem;
+      color: #9a9a9a;
+      line-height: 1.4;
+    }
+    .register-strip {
+      padding: 8px 10px;
+      background: #111;
+      border: 1px solid #262626;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      color: #cfcfcf;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .config-group {
+      margin: 0;
+      padding: 12px 14px 14px;
+      border: 1px solid #2a2a2a;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .config-group legend {
+      padding: 0 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #bdbdbd;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .param-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .param-label {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 180px;
+      flex: 1;
+    }
+    .param-label span {
+      font-size: 0.82rem;
+      color: #ececec;
+    }
+    .param-label small {
+      font-size: 0.72rem;
+      color: #8f8f8f;
+    }
+    .param-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .config-panel input[type="number"],
+    .config-panel input[type="text"],
+    .config-panel select {
+      background: #101010;
+      color: #f4f4f4;
+      border: 1px solid #353535;
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .config-panel input[type="number"] {
+      width: 96px;
+    }
+    .config-panel input[type="text"] {
+      width: 148px;
+    }
+    .config-panel input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #e52521;
+    }
+    .config-panel input:disabled {
+      opacity: 0.45;
+    }
+    .config-panel input.invalid {
+      border-color: #ff6b6b;
+    }
+    .btn {
+      padding: 6px 10px;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      background: #242424;
+      color: #f4f4f4;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) {
+      background: #303030;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: #e52521;
+      border-color: #e52521;
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #f03733;
+      border-color: #f03733;
+    }
+    .config-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     h1 {
       margin: 0;
@@ -132,29 +281,165 @@
   </style>
 </head>
 <body>
-  <h1>Super Mario Bros.</h1>
-  <!--
-    Container displays the full 256x240 framebuffer including the top and bottom
-    overscan scanlines (the full 32x30 tile nametable area) at 2x = 512x480.
-  -->
-  <div id="game-container">
+  <main class="stage">
+    <h1>Super Mario Bros.</h1>
     <!--
-      Canvas internal resolution is 256x240 (1:1 with the NES PPU framebuffer).
-      CSS scales the displayed size to 512x480 with crisp pixelated rendering.
-      The canvas element's width/height attributes define the pixel buffer;
-      the CSS width/height define the rendered display size.
+      Container displays the full 256x240 framebuffer including the top and bottom
+      overscan scanlines (the full 32x30 tile nametable area) at 2x = 512x480.
     -->
-    <canvas id="game" width="256" height="240"></canvas>
-    <div id="rom-overlay" hidden>
-      <p>Select or drop a Super Mario Bros. (.nes) ROM to start.</p>
-      <button id="rom-upload-button" type="button">Upload ROM</button>
-      <input id="rom-file-input" type="file" accept=".nes" hidden>
-      <p id="rom-error" role="alert" hidden></p>
+    <div id="game-container">
+      <!--
+        Canvas internal resolution is 256x240 (1:1 with the NES PPU framebuffer).
+        CSS scales the displayed size to 512x480 with crisp pixelated rendering.
+        The canvas element's width/height attributes define the pixel buffer;
+        the CSS width/height define the rendered display size.
+      -->
+      <canvas id="game" width="256" height="240"></canvas>
+      <div id="rom-overlay" hidden>
+        <p>Select or drop a Super Mario Bros. (.nes) ROM to start.</p>
+        <button id="rom-upload-button" type="button">Upload ROM</button>
+        <input id="rom-file-input" type="file" accept=".nes" hidden>
+        <p id="rom-error" role="alert" hidden></p>
+      </div>
     </div>
-  </div>
-  <input id="movie-file-input" type="file" accept=".bk2,.fm2,.txt" hidden>
-  <p class="controls">Arrows: Move &middot; Z / Space: Jump &middot; X / Shift: Run / Fire &middot; Enter: Start &middot; C: Select &middot; R: Reset &middot; M: Load BK2/FM2 &middot; Ctrl+1&ndash;9: Save &middot; 1&ndash;9: Load</p>
-  <p id="status-message" class="status" aria-live="polite"></p>
+    <input id="movie-file-input" type="file" accept=".bk2,.fm2,.txt" hidden>
+    <p class="controls">Arrows: Move &middot; Z / Space: Jump &middot; X / Shift: Run / Fire &middot; Enter: Start &middot; C: Select &middot; R: Reset &middot; M: Load BK2/FM2 &middot; Ctrl+1&ndash;9: Save &middot; 1&ndash;9: Load</p>
+    <p id="status-message" class="status" aria-live="polite"></p>
+  </main>
+
+  <section id="config-panel" class="config-panel" aria-label="Hardware and playback parameters">
+    <div class="config-header">
+      <h2>Hardware &amp; Playback Parameters</h2>
+      <p>Tune timing, PPU limits, and non-deterministic power-on state (21-frame rule phase, PRNG seed, boot alignment, and area-init lag).</p>
+    </div>
+
+    <div id="live-registers" class="register-strip" aria-live="off">Waiting for ROM...</div>
+
+    <fieldset class="config-group">
+      <legend>Playback &amp; PPU (Live)</legend>
+      <div class="param-row">
+        <label class="param-label" for="param-frame-rate">
+          <span>Frame Rate (Hz)</span>
+          <small>NTSC 60.0988 Hz &middot; PAL 50.0070 Hz</small>
+        </label>
+        <div class="param-control">
+          <input id="param-frame-rate" type="number" step="0.0001" min="1" max="240" value="60.0988">
+          <button id="param-fps-ntsc" class="btn" type="button">NTSC</button>
+          <button id="param-fps-pal" class="btn" type="button">PAL</button>
+        </div>
+      </div>
+      <div class="param-row">
+        <label class="param-label" for="param-speed">
+          <span>Playback Speed</span>
+          <small>Slow-motion or fast-forward multiplier</small>
+        </label>
+        <div class="param-control">
+          <select id="param-speed">
+            <option value="0.25">0.25&times;</option>
+            <option value="0.5">0.5&times;</option>
+            <option value="1" selected>1&times;</option>
+            <option value="2">2&times;</option>
+            <option value="4">4&times;</option>
+            <option value="8">8&times;</option>
+          </select>
+        </div>
+      </div>
+      <div class="param-row">
+        <label class="param-label" for="param-sprite-limit">
+          <span>Sprites per Scanline</span>
+          <small>NES PPU drops sprites beyond 8/line</small>
+        </label>
+        <div class="param-control">
+          <select id="param-sprite-limit">
+            <option value="8" selected>8 (NES Hardware)</option>
+            <option value="0">Unlimited (No Flicker)</option>
+          </select>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="config-group">
+      <legend>Movie &amp; Area Timing</legend>
+      <div class="param-row">
+        <label class="param-label" for="param-boot-mode">
+          <span>Power-On Boot Frames</span>
+          <small>Auto: 7 (NesHawk/NewPPU) or 8 (FCEUX Old PPU)</small>
+        </label>
+        <div class="param-control">
+          <select id="param-boot-mode">
+            <option value="auto" selected>Auto</option>
+            <option value="manual">Manual</option>
+          </select>
+          <input id="param-boot-frames" type="number" step="1" min="0" max="32" value="7" disabled>
+        </div>
+      </div>
+      <div class="param-row">
+        <label class="param-label" for="param-area-init-lag">
+          <span>InitializeArea Lag Frames</span>
+          <small>Dropped NMIs after RAM clear (1 on NTSC NES)</small>
+        </label>
+        <div class="param-control">
+          <input id="param-area-init-lag" type="number" step="1" min="0" max="4" value="1">
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="config-group">
+      <legend>Power-On Hardware State (Applied on Cold Boot)</legend>
+      <div class="param-row">
+        <label class="param-label" for="param-interval-control">
+          <span>IntervalTimerControl ($077f)</span>
+          <small>Initial 21-frame rule phase (0&ndash;20; power-on default 20)</small>
+        </label>
+        <div class="param-control">
+          <input id="param-interval-control" type="number" step="1" min="0" max="20" value="20">
+        </div>
+      </div>
+      <div class="param-row">
+        <label class="param-label" for="param-frame-counter">
+          <span>FrameCounter ($09)</span>
+          <small>Initial frame parity &amp; cycle counter (0&ndash;255)</small>
+        </label>
+        <div class="param-control">
+          <input id="param-frame-counter" type="number" step="1" min="0" max="255" value="0">
+        </div>
+      </div>
+      <div class="param-row">
+        <label class="param-label" for="param-prng-seed">
+          <span>PRNG Seed ($07a7&ndash;$07ad)</span>
+          <small>7-byte hex state before boot NMI shifts</small>
+        </label>
+        <div class="param-control">
+          <input id="param-prng-seed" type="text" maxlength="14" value="a5000000000000" spellcheck="false" autocomplete="off">
+          <button id="param-prng-random" class="btn" type="button">Randomize</button>
+        </div>
+      </div>
+      <div class="param-row">
+        <label class="param-label" for="param-prng-shifts">
+          <span>PRNG Boot Shifts</span>
+          <small>LFSR steps before title NMI (1 on NES hardware)</small>
+        </label>
+        <div class="param-control">
+          <input id="param-prng-shifts" type="number" step="1" min="0" max="32" value="1">
+        </div>
+      </div>
+      <div class="param-row">
+        <label class="param-label" for="param-world-select">
+          <span>Unlock World Select (Hard Mode)</span>
+          <small>Allows pressing B on title screen to pick World 1&ndash;8</small>
+        </label>
+        <div class="param-control">
+          <input id="param-world-select" type="checkbox">
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="config-actions">
+      <button id="param-apply-boot" class="btn btn-primary" type="button">Apply &amp; Cold Boot</button>
+      <button id="param-replay-movie" class="btn" type="button" disabled>Replay Loaded Movie</button>
+      <button id="param-reset-defaults" class="btn" type="button">Reset Defaults</button>
+    </div>
+  </section>
   <script src="index.js"></script>
 </body>
 </html>
