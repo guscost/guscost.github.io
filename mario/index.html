@@ -106,6 +106,16 @@
       text-align: center;
       line-height: 1.5;
     }
+    .status {
+      margin: 0;
+      min-height: 1.2em;
+      font-size: 0.8rem;
+      color: #d4d4d4;
+      text-align: center;
+    }
+    .status.error {
+      color: #ff8a80;
+    }
   </style>
 </head>
 <body>
@@ -129,7 +139,9 @@
       <p id="rom-error" role="alert" hidden></p>
     </div>
   </div>
-  <p class="controls">Arrows: Move &middot; Z / Space: Jump &middot; X / Shift: Run / Fire &middot; Enter: Start &middot; C: Select &middot; R: Reset</p>
+  <input id="bk2-file-input" type="file" accept=".bk2,.txt" hidden>
+  <p class="controls">Arrows: Move &middot; Z / Space: Jump &middot; X / Shift: Run / Fire &middot; Enter: Start &middot; C: Select &middot; R: Reset &middot; M: Load BK2 &middot; Ctrl+1&ndash;9: Save &middot; 1&ndash;9: Load</p>
+  <p id="status-message" class="status" aria-live="polite"></p>
   <script src="index.js"></script>
 </body>
 </html>
