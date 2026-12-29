@@ -1828,6 +1828,32 @@
     sources.areaData[areaDataOffset] = area.slice();
     sources.enemyData[enemyDataOffset] = enemies.slice();
   }
+  function registerAreaFiles(sources, files) {
+    const pairs = /* @__PURE__ */ new Map();
+    for (const { name, bytes } of files) {
+      const match = /^([0-9a-f]{2})-(area|enemy)\.bin$/i.exec(name);
+      if (!match) throw new RangeError(`Unexpected file name "${name}". Use names like 29-area.bin and 29-enemy.bin.`);
+      const pointer = Number.parseInt(match[1], 16) & 127;
+      const kind = match[2].toLowerCase() === "area" ? "area" : "enemy";
+      const pair = pairs.get(pointer) ?? {};
+      if (pair[kind] !== void 0) throw new RangeError(`Duplicate ${kind} stream: ${name}`);
+      pair[kind] = bytes;
+      pairs.set(pointer, pair);
+    }
+    const staged = { areaData: [...sources.areaData], enemyData: [...sources.enemyData] };
+    for (const [pointer, { area, enemy }] of pairs) {
+      const label = `Area $${pointer.toString(16).toUpperCase().padStart(2, "0")}`;
+      if (!area || !enemy) throw new RangeError(`${label}: select both the area and enemy files.`);
+      try {
+        registerAreaData(staged, pointer, area, enemy);
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        throw new RangeError(`${label}: ${error.message}`);
+      }
+    }
+    Object.assign(sources, staged);
+    return pairs.size;
+  }
   function getAreaDataAddrs(areaPointer, sources = availableAreaData) {
     const { areaType, areaDataOffset, enemyDataOffset } = getAreaDataOffsets(areaPointer);
     const selectedAreaData = sources.areaData[areaDataOffset];
@@ -4890,12 +4916,12 @@
       }
     }
   }
-  function renderWorldSelect(nametable, worldNumber) {
+  function renderTitleScreen(nametable, worldNumber, hardMode) {
     nametable.tiles.fill(BG_TILE_BANK_OFFSET + SPACE_TILE);
     nametable.attribute.fill(170);
-    writeText(nametable, 328, "WORLD SELECTION", 0);
-    writeText(nametable, 429, `WORLD ${worldNumber + 1}`, 0);
-    writeText(nametable, 551, "X TO CHANGE WORLD", 0);
+    writeText(nametable, 331, "MARIO", 0);
+    writeText(nametable, 427, hardMode ? `HARD WORLD ${worldNumber + 1}` : "1 PLAYER", 0);
+    if (hardMode) writeText(nametable, 551, "X TO CHANGE WORLD", 0);
     writeText(nametable, 616, "ENTER TO START", 0);
   }
 
@@ -11622,12 +11648,12 @@
     }
   };
   var WorldOneGame = class {
-    constructor(initialArea, areaSources2 = availableAreaData) {
+    constructor(initialArea, areaSources2 = availableAreaData, initialScreen = "playing") {
       this.initialArea = initialArea;
       this.areaSources = areaSources2;
+      this.initialScreen = initialScreen;
       this.lives = 3;
       this.levelNumber = Level1;
-      this.screen = "playing";
       this.scoreBeforeAttempt = 0;
       this.coinsBeforeAttempt = 0;
       this.intermissionIntervals = 0;
@@ -11651,6 +11677,7 @@
       this.worldSelectTimer = 0;
       this.currentWorld = World1;
       this.areaNumber = 0;
+      this.screen = initialScreen;
       this.checkpointArea = initialArea;
       this.attempt = new AreaAttempt(initialArea, 0, true, this.worldNumber, this.areaNumber, this.randomRegister);
     }
@@ -11797,13 +11824,13 @@
           this.loadRequestedArea(this.pendingArea, true);
         } else if (pressedStart && buttons === Start_Button) {
           this.loadRequestedArea(this.requestArea(0, Level1, this.selectedWorld), true);
-        } else if (buttons === B_Button && this.worldSelectTimer === 0) {
+        } else if (this.worldSelectUnlocked && buttons === B_Button && this.worldSelectTimer === 0) {
           this._selectedWorld = this._selectedWorld + 1 & World8;
           this.worldSelectTimer = WORLD_SELECT_DEBOUNCE_TICKS;
         }
       } else if (this.screen === "gameOver") {
         if (pressedStart && !setupGameOver) {
-          if (this.worldSelectUnlocked) {
+          if (this.initialScreen === "title" || this.worldSelectUnlocked) {
             this.showWorldSelect();
             return { eventMusic: Silence };
           }
@@ -12049,8 +12076,12 @@
   var BackgroundColors = [34, 34, 15, 15, 15, 34, 15, 15];
   var AreaPaletteData = [WaterPaletteData, GroundPaletteData, UndergroundPaletteData, CastlePaletteData];
   var areaSources = { areaData: [...availableAreaData.areaData], enemyData: [...availableAreaData.enemyData] };
-  var game = new WorldOneGame(resolveAreaData(0, 0), areaSources);
+  var game = new WorldOneGame(resolveAreaData(0, 0), areaSources, "title");
   var gameAudio = new GameAudio();
+  var areaSet = document.getElementById("area-set");
+  var areaSetFiles = document.querySelector("#area-set-files");
+  var areaSetStatus = document.getElementById("area-set-status");
+  var endingHint = document.getElementById("ending-hint");
   var areaImport = document.querySelector("#area-import");
   var areaRequest = document.getElementById("area-request");
   var areaFields = areaImport.querySelector("fieldset");
@@ -12058,6 +12089,24 @@
   var enemyFile = document.querySelector("#enemy-file");
   var areaImportStatus = document.getElementById("area-import-status");
   var displayedRequest;
+  areaSetFiles.addEventListener("change", async () => {
+    const files = Array.from(areaSetFiles.files ?? []);
+    if (files.length === 0) return;
+    areaSetFiles.disabled = true;
+    areaSetStatus.textContent = "Reading local files...";
+    try {
+      const count = registerAreaFiles(areaSources, await Promise.all(files.map(async (file) => ({
+        name: file.name,
+        bytes: new Uint8Array(await file.arrayBuffer())
+      }))));
+      areaSetStatus.textContent = `Loaded ${count} area ${count === 1 ? "pair" : "pairs"}.`;
+    } catch (error) {
+      areaSetStatus.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      areaSetFiles.value = "";
+      areaSetFiles.disabled = false;
+    }
+  });
   areaImport.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (areaFields.disabled) return;
@@ -12122,7 +12171,7 @@
   var pressedKeys = /* @__PURE__ */ new Map();
   window.addEventListener("keydown", (event) => {
     const button = keyButtons.get(event.code);
-    if (button === void 0 || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof Node && areaImport.contains(event.target)) return;
+    if (button === void 0 || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof Node && (areaImport.contains(event.target) || areaSet.contains(event.target))) return;
     event.preventDefault();
     if (!event.repeat) {
       pressedKeys.set(event.code, button);
@@ -12145,6 +12194,8 @@
       elapsed -= gameFrameMs;
     }
     const pending = game.nextArea;
+    areaSet.hidden = game.screen !== "title" || game.visiblePlayfield !== void 0;
+    endingHint.hidden = game.screen !== "playing" || game.worldNumber !== World8 || !game.attempt.isWorldEnding(B_Button);
     const request = pending && !hasAreaData(pending.areaPointer, areaSources) ? pending : void 0;
     if (request !== displayedRequest) {
       displayedRequest = request;
@@ -12172,7 +12223,7 @@
     }
     if (game.screen === "title" && playfield === void 0) {
       if (displayedScreen !== "title" || displayedWorld !== game.selectedWorld) {
-        renderWorldSelect(lifeScreen, game.selectedWorld);
+        renderTitleScreen(lifeScreen, game.selectedWorld, game.worldSelectUnlocked);
         displayedScreen = "title";
         displayedWorld = game.selectedWorld;
       }

@@ -50,6 +50,8 @@
   .badge { font-size:.8rem; padding:.2rem .6rem; border-radius:999px; background:#dbe6f5; color:var(--accent); white-space:nowrap; }
   .game.active .badge { background:var(--accent); color:#fff; font-weight:700; }
   .game iframe { display:block; width:100%; max-width:512px; aspect-ratio:512/448; border:0; background:#000; margin:.75rem auto 0; overflow:hidden; image-rendering:pixelated; }
+  /* Taller than 512x448: the nomusic build shows area controls below the canvas. */
+  .game iframe.tall { aspect-ratio:512/624; }
   .game-note { color:var(--muted); font-size:.9rem; text-align:center; }
   .placeholder-card { border:1px dashed var(--border); border-radius:8px; padding:1.5rem; text-align:center; color:var(--muted); margin:1.5rem 0; }
   footer { text-align:center; color:var(--muted); padding:2rem 1rem; border-top:1px solid var(--border); }
@@ -225,7 +227,7 @@
     </div>
     <div class="game" data-game>
       <div class="game-head"><h4>Sol 6.2 (High) - Refused to add music</h4><span class="badge" data-badge>Paused</span></div>
-      <iframe scrolling="no" src="mario_sol6.2_nomusic/index.html" title="Sol 6.2 (High) - Refused to add music — playable" loading="lazy" tabindex="0" data-frame></iframe>
+      <iframe class="tall" scrolling="no" src="mario_sol6.2_nomusic/index.html" title="Sol 6.2 (High) - Refused to add music — playable" loading="lazy" tabindex="0" data-frame></iframe>
       <p class="game-note"></p>
     </div>
   </section>

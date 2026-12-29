@@ -15,30 +15,58 @@
      * 28 visible world rows intact.
      * This leaves a visible area of 256x224 (512x448 at 2x scale), which
      * corresponds to the 32x28 tile visible nametable area.
+     *
+     * The parent iframe is taller than 512x448 (see .tall in mariobench/index.html)
+     * to fit the area controls below the canvas. The container reserves 11rem
+     * for those controls so the canvas always fits the iframe height without
+     * scrolling (the parent sets scrolling="no").
      */
     html, body { margin:0; padding:0; background:#000; }
     #game-container {
-      /* Visible area 256x224, scaled to fit the viewport while keeping the
-         512:448 aspect ratio. */
-      width: min(100vw, calc(100vh * 512 / 448));
+      width: min(100vw, calc((100dvh - 11rem) * 512 / 448));
       aspect-ratio: 512 / 448;
       margin: 0 auto;
       overflow: hidden;
     }
     #game {
-      /* Native NES framebuffer resolution (256x240 including overscan rows).
-         The status bar occupies the top 4 tile rows, so only the bottom
-         16px (2 tile rows) are cropped. Percentage margin-bottom is
-         relative to the container width, so the crop scales with the frame. */
       display: block;
       width: 100%;
       aspect-ratio: 256 / 240;
       margin-bottom: -6.25%;
-      /* Crisp 2x nearest-neighbor scaling — no bilinear smoothing. */
       image-rendering: -moz-crisp-edges;
       image-rendering: -webkit-crisp-edges;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
+    }
+    #ending-hint, #area-set { font-size:.875rem; margin:.25rem auto; max-width:40rem; padding-inline:.5rem; }
+    #area-set p, #area-set label { margin:.25rem 0; }
+    #area-set input { max-width:100%; }
+    #area-import {
+      max-width: 40rem;
+      margin-inline: auto;
+      padding-inline: .5rem;
+    }
+    #area-request {
+      margin-block: 0.5rem 0.25rem;
+    }
+    #area-import fieldset {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 0.5rem;
+      min-width: 0;
+      margin-inline: 0;
+    }
+    #area-import label {
+      flex: 1 1 13rem;
+      min-width: 0;
+    }
+    #area-import input {
+      display: block;
+      max-width: 100%;
+    }
+    #area-import-status {
+      margin-block: 0.25rem 0;
     }
   </style>
 </head>
@@ -56,6 +84,13 @@
       the CSS width/height define the rendered display size.
     -->
     <canvas id="game" width="256" height="240"></canvas>
+  </div>
+  <p id="ending-hint" hidden>Press X to return to the title and unlock hard mode.</p>
+  <div id="area-set">
+    <p>Enter: start or pause. Arrows: move. Space: jump. X: run or fire.</p>
+    <label>Load local area files (optional) <input id="area-set-files" type="file" accept=".bin" multiple aria-describedby="area-set-help"></label>
+    <p id="area-set-help">World 1-1 is included. For later areas, select both files per area, named like 29-area.bin and 29-enemy.bin.</p>
+    <p id="area-set-status" role="status"></p>
   </div>
   <form id="area-import" hidden>
     <p id="area-request"></p>
