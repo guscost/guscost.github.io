@@ -198,11 +198,6 @@
     <p>Neon did not disappoint and made a very playable complete game. It is missing many of the details, but this little maniac model just blasted through the implementation. Total cost: $30. Total tokens: ~600k.</p>
     <p>The title card actually shows up originally, the example bootstrapping sequence doesn't work. Press enter to start the game, arrows and z/x keys to control Mario.</p>
     <div class="game" data-game>
-      <div class="game-head"><h4>Gemini Neon (High) · Level 1-1</h4><span class="badge" data-badge>Paused</span></div>
-      <iframe scrolling="no" src="mario_neon_high_level_1-1/index.html" title="Gemini Neon (High) · Level 1-1 — playable" loading="lazy" tabindex="0" data-frame></iframe>
-      <p class="game-note"></p>
-    </div>
-    <div class="game" data-game>
       <div class="game-head"><h4>Gemini Neon (High)</h4><span class="badge" data-badge>Paused</span></div>
       <iframe scrolling="no" src="mario_neon_high/index.html" title="Gemini Neon (High) — playable" loading="lazy" tabindex="0" data-frame></iframe>
       <p class="game-note"></p>
@@ -248,6 +243,11 @@
   <section id="qwen3.8-27b">
     <h2>Qwen4 35B A3B</h2>
     <p>Qwen4 35B A3B got stuck in a loop of edit tool calling before the first test render. The dense model may perform better. I'm expecting performance similar to Muse Glimmer, but not much better.</p>
+  </section>
+
+  <section id="conclusions">
+    <h2>Conclusions</h2>
+    <p>Neon is the only model that technically finished. Sol's reverse engineering can be used to make a highly-accurate JS port.</p>
   </section>
 </main>
 <footer>MarioBench: Agent benchmarking by building 8-bit Mario</footer>
