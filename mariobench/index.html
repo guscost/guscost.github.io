@@ -92,7 +92,7 @@
     <p>Inspired by <a href="https://pelicanbenchmark.com/">PelicanBench</a> and other non-standard benchmarking methods, MarioBench is a benchmark for evaluating an agent's ability to port 8-bit Mario correctly from only the raw disassembly, a detailed <a href="https://github.com/guscost/mariobench/blob/main/init/AGENTS.md">AGENTS.md</a> file, and basic scaffolding. The results are necessarily subjective, but there is a "playable" bar that only frontier and at least Neon-class models can currently reach.</p>
     <p>Qwen 27B and similarly sized models struggle with transcribing bit math operations and exact byte values into JavaScript. Before the benchmark scaffolding included area parsing, these models were not able to produce the start screen correctly.</p>
     <p>Muse 30B is able to get clearly further than Qwen 27B, even on medium reasoning level. Local models run between NVFP4 and Q6_K, with kv usually at full precision, but I'm not sure if the full-sized equivalents would perform significantly better.</p>
-    <p>As for larger models, Sonnet 5-class is not enough, Neon is able to power through an imperfect port, and Sol 6.2 is expected to complete a near-perfect rewrite.</p>
+    <p>As for larger models, Sonnet 5-class is not enough, Neon is able to power through an imperfect port, and Sol 6.2 completed a near-perfect rewrite in fragments, then refused to sequence the music or put them together.</p>
   </section>
 
   <section id="design">
