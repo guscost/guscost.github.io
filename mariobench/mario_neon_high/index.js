@@ -2172,6 +2172,13 @@
     if (bytes && bytes.length >= chrBytes.length) chrBytes.set(bytes.subarray(0, chrBytes.length));
     if (typeof tileCache !== "undefined") tileCache.clear();
     __mariobenchChrDirty = true;
+    // The title-screen overlay copies its VRAM update records out of
+    // chrBytes (TITLE_SCREEN_CHR_OFFSET..END) when enterTitleScreen() runs.
+    // If CHR arrives after that (ROM injection), those records were all
+    // zeros and the overlay never landed in the nametables, so re-draw it.
+    if (typeof ppu !== "undefined" && ppu && typeof screenPhase !== "undefined" && screenPhase === "title") {
+      drawTitleScreenOverlayToPpu(ppu, topScore);
+    }
   };
   window.addEventListener("message", function (event) {
     var data = event.data;
