@@ -1173,6 +1173,26 @@
     if (!Number.isFinite(parsed)) return fallback;
     return Math.max(min, Math.min(max, parsed));
   }
+  function isIosTouchDevice() {
+    if (typeof navigator === "undefined") return false;
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  }
+  function attachIosSwitchHapticOverlay(element) {
+    if (!element || typeof document === "undefined" || !isIosTouchDevice()) return;
+    if (element.querySelector(":scope > [data-ios-haptic]")) return;
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("switch", "");
+    if (!("switch" in input)) return;
+    input.tabIndex = -1;
+    input.addEventListener("click", (event) => event.stopPropagation());
+    const label = document.createElement("label");
+    label.setAttribute("data-ios-haptic", "");
+    label.setAttribute("aria-hidden", "true");
+    label.className = "ios-haptic-overlay";
+    label.appendChild(input);
+    element.appendChild(label);
+  }
 
   // src/constants/gameTimers.ts
   var NTSC_FRAME_RATE = 60.0988;
@@ -13808,6 +13828,51 @@
   var EXPECTED_PRG_BANKS = 2;
   var EXPECTED_CHR_BANKS = 1;
   var PRG_ROM_SIZE3 = EXPECTED_PRG_BANKS * PRG_BANK_SIZE;
+  var ROM_CACHE_STORAGE_KEY = "smb-cached-rom";
+  function encodeRomBase64(bytes) {
+    const chunkSize = 8192;
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      const slice = bytes.subarray(offset, offset + chunkSize);
+      binary += String.fromCharCode(...slice);
+    }
+    return btoa(binary);
+  }
+  function decodeRomBase64(encoded) {
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+  function saveCachedRom(romBytes, storage = window.localStorage) {
+    parseInesRom(romBytes);
+    storage.setItem(ROM_CACHE_STORAGE_KEY, encodeRomBase64(romBytes));
+  }
+  function clearCachedRom(storage = window.localStorage) {
+    storage.removeItem(ROM_CACHE_STORAGE_KEY);
+  }
+  function loadCachedRom(storage = window.localStorage) {
+    let raw;
+    try {
+      raw = storage.getItem(ROM_CACHE_STORAGE_KEY);
+    } catch {
+      return void 0;
+    }
+    if (!raw) return void 0;
+    try {
+      const bytes = decodeRomBase64(raw);
+      parseInesRom(bytes);
+      return bytes;
+    } catch {
+      try {
+        storage.removeItem(ROM_CACHE_STORAGE_KEY);
+      } catch {
+      }
+      return void 0;
+    }
+  }
   function parseInesRom(romBytes) {
     if (romBytes.length < INES_HEADER_SIZE || romBytes[0] !== 78 || romBytes[1] !== 69 || romBytes[2] !== 83 || romBytes[3] !== 26) {
       throw new Error("Invalid NES ROM: missing iNES header.");
@@ -13890,9 +13955,13 @@
   var paramPrngRandom = document.getElementById("param-prng-random");
   var paramPrngShifts = document.getElementById("param-prng-shifts");
   var paramWorldSelect = document.getElementById("param-world-select");
+  var paramCacheRom = document.getElementById("param-cache-rom");
   var paramApplyBoot = document.getElementById("param-apply-boot");
   var paramReplayMovie = document.getElementById("param-replay-movie");
   var paramResetDefaults = document.getElementById("param-reset-defaults");
+  var fullscreenToggleBtn = document.getElementById("fullscreen-toggle");
+  var fullscreenEnterIcon = fullscreenToggleBtn?.querySelector('[data-fullscreen-icon="enter"]') ?? null;
+  var fullscreenExitIcon = fullscreenToggleBtn?.querySelector('[data-fullscreen-icon="exit"]') ?? null;
   var touchControlsEl = document.getElementById("touch-controls");
   var touchDpadEl = document.getElementById("touch-dpad");
   var touchAbEl = document.getElementById("touch-ab");
@@ -13900,6 +13969,91 @@
   var touchAEl = document.getElementById("touch-a");
   var hapticTriggerEl = document.getElementById("haptic-trigger");
   var stageEl = document.querySelector(".stage");
+  for (const el of document.querySelectorAll(
+    ".ab-btn, .meta-btn, .dpad-arm, .btn, #fullscreen-toggle"
+  )) {
+    attachIosSwitchHapticOverlay(el);
+  }
+  var pseudoFullscreen = false;
+  function getNativeFullscreenElement() {
+    return document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+  }
+  function isFullscreenActive() {
+    return getNativeFullscreenElement() !== null || pseudoFullscreen;
+  }
+  function syncFullscreenUi() {
+    const active = isFullscreenActive();
+    document.body.classList.toggle("is-fullscreen", active);
+    if (fullscreenToggleBtn) {
+      const label = active ? "Exit full screen" : "Enter full screen";
+      fullscreenToggleBtn.setAttribute("aria-label", label);
+      fullscreenToggleBtn.setAttribute("title", `${label} (F)`);
+      fullscreenToggleBtn.setAttribute("aria-pressed", String(active));
+    }
+    if (fullscreenEnterIcon) fullscreenEnterIcon.style.display = active ? "none" : "";
+    if (fullscreenExitIcon) fullscreenExitIcon.style.display = active ? "" : "none";
+  }
+  async function exitFullscreen() {
+    const nativeEl = getNativeFullscreenElement();
+    pseudoFullscreen = false;
+    if (nativeEl) {
+      const doc = document;
+      try {
+        if (typeof document.exitFullscreen === "function") {
+          await document.exitFullscreen();
+        } else if (typeof doc.webkitExitFullscreen === "function") {
+          await doc.webkitExitFullscreen();
+        }
+      } catch {
+      }
+    }
+    syncFullscreenUi();
+  }
+  async function toggleFullscreen() {
+    if (isFullscreenActive()) {
+      await exitFullscreen();
+      return;
+    }
+    const root = document.documentElement;
+    let enteredNative = false;
+    if (typeof root.requestFullscreen === "function") {
+      try {
+        await root.requestFullscreen();
+        enteredNative = getNativeFullscreenElement() !== null;
+      } catch {
+      }
+    } else if (typeof root.webkitRequestFullscreen === "function") {
+      try {
+        await root.webkitRequestFullscreen();
+        enteredNative = getNativeFullscreenElement() !== null;
+      } catch {
+      }
+    }
+    if (!enteredNative) {
+      pseudoFullscreen = true;
+      window.scrollTo(0, 0);
+    }
+    syncFullscreenUi();
+  }
+  fullscreenToggleBtn?.addEventListener("click", () => {
+    void toggleFullscreen();
+  });
+  document.addEventListener("fullscreenchange", syncFullscreenUi);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
+  window.addEventListener("keydown", (event) => {
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (isFormControlTarget(event.target)) return;
+    if (event.code === "KeyF") {
+      event.preventDefault();
+      void toggleFullscreen();
+      return;
+    }
+    if (event.code === "Escape" && pseudoFullscreen) {
+      event.preventDefault();
+      pseudoFullscreen = false;
+      syncFullscreenUi();
+    }
+  });
   var supportsVibration = typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
   var lastHapticTime = 0;
   function triggerVibration(durationMs = 12) {
@@ -13932,6 +14086,7 @@
   }
   document.addEventListener("click", (event) => {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
+    if (event.target.closest("[data-ios-haptic]")) return;
     if (touchControlsEl?.contains(event.target)) {
       triggerIosSwitchHaptic();
       return;
@@ -13951,29 +14106,68 @@
   if (touchControlsEl) {
     touchControlsEl.addEventListener("contextmenu", (event) => event.preventDefault());
     let touchStartPoint;
+    let didDrag = false;
     touchControlsEl.addEventListener("touchstart", (event) => {
       const t = event.changedTouches[0];
       if (t && event.touches.length === 1) {
         touchStartPoint = { x: t.clientX, y: t.clientY };
+        didDrag = false;
       }
     }, { passive: true });
     touchControlsEl.addEventListener("touchmove", (event) => {
       const t = event.touches[0];
       if (t && touchStartPoint && Math.hypot(t.clientX - touchStartPoint.x, t.clientY - touchStartPoint.y) > 8) {
+        didDrag = true;
         event.preventDefault();
       }
     }, { passive: false });
     touchControlsEl.addEventListener("touchend", (event) => {
       if (!event.isTrusted) return;
       if (event.touches.length === 0) {
+        if (didDrag) triggerIosSwitchHaptic();
         touchStartPoint = void 0;
-        triggerIosSwitchHaptic();
+        didDrag = false;
       }
     }, { passive: true });
   }
   var scriptSrc = document.currentScript?.src;
   var defaultRomUrl = new URL("smb.nes", scriptSrc || window.location.href).href;
   var started = false;
+  var currentRomBytes;
+  var notifyStatus;
+  function showGlobalStatus(text, options = {}) {
+    if (notifyStatus) {
+      notifyStatus(text, options);
+      return;
+    }
+    if (!statusMessage) return;
+    statusMessage.textContent = text;
+    statusMessage.classList.toggle("error", options.error === true);
+  }
+  paramCacheRom?.addEventListener("change", () => {
+    if (paramCacheRom.checked) {
+      if (!currentRomBytes) {
+        showGlobalStatus("ROM will be cached in localStorage once loaded");
+        return;
+      }
+      try {
+        saveCachedRom(currentRomBytes);
+        showGlobalStatus("Cached ROM in localStorage");
+      } catch (error) {
+        paramCacheRom.checked = false;
+        showGlobalStatus(
+          error instanceof Error ? `Could not cache ROM: ${error.message}` : "Could not cache ROM in localStorage.",
+          { error: true }
+        );
+      }
+    } else {
+      try {
+        clearCachedRom();
+        showGlobalStatus("Removed cached ROM from localStorage");
+      } catch {
+      }
+    }
+  });
   function startGame(activateAudio = false) {
     if (started) return;
     started = true;
@@ -14069,6 +14263,7 @@
         }, 3e3);
       }
     }
+    notifyStatus = showStatus;
     function syncRendererState() {
       renderer.syncFromGame(game);
     }
@@ -14271,65 +14466,45 @@
         void gameAudio.activate().catch((error) => console.error("Could not activate game audio", error));
       }
     }
-    if (touchDpadEl) {
-      const updateDpad = (event) => {
-        const center = elementCenter(touchDpadEl);
-        const mask = resolveDpadTouch(event.clientX - center.x, event.clientY - center.y);
-        activeTouchPointers.set(event.pointerId, { zone: "dpad", mask });
-        syncTouchState();
-      };
-      touchDpadEl.addEventListener("pointerdown", (event) => {
-        try {
-          touchDpadEl.setPointerCapture(event.pointerId);
-        } catch {
-        }
-        updateDpad(event);
-      });
-      touchDpadEl.addEventListener("pointermove", (event) => {
-        if (activeTouchPointers.get(event.pointerId)?.zone === "dpad") updateDpad(event);
-      });
-      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        touchDpadEl.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));
-      }
-    }
-    if (touchAbEl && touchBEl && touchAEl) {
-      const updateAb = (event) => {
-        const mask = resolveActionClusterTouch(
-          { x: event.clientX, y: event.clientY },
-          elementCenter(touchBEl),
-          elementCenter(touchAEl)
-        );
-        activeTouchPointers.set(event.pointerId, { zone: "ab", mask });
-        syncTouchState();
-      };
-      touchAbEl.addEventListener("pointerdown", (event) => {
-        try {
-          touchAbEl.setPointerCapture(event.pointerId);
-        } catch {
-        }
-        updateAb(event);
-      });
-      touchAbEl.addEventListener("pointermove", (event) => {
-        if (activeTouchPointers.get(event.pointerId)?.zone === "ab") updateAb(event);
-      });
-      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        touchAbEl.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));
-      }
-    }
+    const updateDpad = (event) => {
+      if (!touchDpadEl) return;
+      const center = elementCenter(touchDpadEl);
+      const mask = resolveDpadTouch(event.clientX - center.x, event.clientY - center.y);
+      activeTouchPointers.set(event.pointerId, { zone: "dpad", mask });
+      syncTouchState();
+    };
+    const updateAb = (event) => {
+      if (!touchBEl || !touchAEl) return;
+      const mask = resolveActionClusterTouch(
+        { x: event.clientX, y: event.clientY },
+        elementCenter(touchBEl),
+        elementCenter(touchAEl)
+      );
+      activeTouchPointers.set(event.pointerId, { zone: "ab", mask });
+      syncTouchState();
+    };
+    touchDpadEl?.addEventListener("pointerdown", (event) => {
+      updateDpad(event);
+    });
+    touchAbEl?.addEventListener("pointerdown", (event) => {
+      updateAb(event);
+    });
     for (const btn of metaButtons) {
       const bit = mapTouchButtonName(btn.dataset.touchButton);
       if (bit === void 0) continue;
       btn.addEventListener("pointerdown", (event) => {
-        try {
-          btn.setPointerCapture(event.pointerId);
-        } catch {
-        }
         activeTouchPointers.set(event.pointerId, { zone: "meta", mask: bit });
         syncTouchState();
       });
-      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        btn.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));
-      }
+    }
+    window.addEventListener("pointermove", (event) => {
+      const entry = activeTouchPointers.get(event.pointerId);
+      if (!entry) return;
+      if (entry.zone === "dpad") updateDpad(event);
+      else if (entry.zone === "ab") updateAb(event);
+    });
+    for (const type of ["pointerup", "pointercancel"]) {
+      window.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));
     }
     window.addEventListener("keydown", (event) => {
       if (isFormControlTarget(event.target)) return;
@@ -14451,6 +14626,14 @@
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       loadRomData(bytes);
+      currentRomBytes = bytes;
+      if (paramCacheRom?.checked) {
+        try {
+          saveCachedRom(bytes);
+        } catch {
+          paramCacheRom.checked = false;
+        }
+      }
       startGame(true);
     } catch (error) {
       showRomError(error instanceof Error ? error.message : "Failed to load ROM file.");
@@ -14486,12 +14669,35 @@
       if (!response.ok) return false;
       const bytes = new Uint8Array(await response.arrayBuffer());
       loadRomData(bytes);
+      currentRomBytes = bytes;
+      if (paramCacheRom?.checked) {
+        try {
+          saveCachedRom(bytes);
+        } catch {
+        }
+      }
       return true;
     } catch {
       return false;
     }
   }
   async function bootstrap() {
+    const cachedRom = loadCachedRom();
+    if (cachedRom) {
+      try {
+        loadRomData(cachedRom);
+        currentRomBytes = cachedRom;
+        if (paramCacheRom) paramCacheRom.checked = true;
+        startGame();
+        return;
+      } catch {
+        try {
+          clearCachedRom();
+        } catch {
+        }
+      }
+    }
+    if (paramCacheRom) paramCacheRom.checked = false;
     if (await tryLoadDefaultRom()) {
       startGame();
       return;
