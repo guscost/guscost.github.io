@@ -1432,6 +1432,24 @@
     }
     return header;
   }
+  function isTruthyHeaderFlag(header, key) {
+    const target = key.toLowerCase();
+    for (const [k, v] of Object.entries(header)) {
+      if (k.toLowerCase() === target) {
+        const normalized = v.trim().toLowerCase();
+        return normalized === "true" || normalized === "1";
+      }
+    }
+    return false;
+  }
+  function assertSupportedBk2Header(header) {
+    if (isTruthyHeaderFlag(header, "StartsFromSavestate")) {
+      throw new Error("BK2 movies that start from a savestate are not supported.");
+    }
+    if (isTruthyHeaderFlag(header, "StartsFromSaveRam")) {
+      throw new Error("BK2 movies that start from save RAM are not supported.");
+    }
+  }
   function parseBk2InputLog(text) {
     let groups = DEFAULT_LOG_GROUPS;
     const frames = [];
@@ -1583,9 +1601,11 @@
         throw new Error('Invalid BK2 archive: missing "Input Log.txt".');
       }
       const headerBytes = entries.get("header.txt");
+      const header = headerBytes ? parseBk2Header(decoder.decode(headerBytes)) : {};
+      assertSupportedBk2Header(header);
       return {
         frames: parseBk2InputLog(decoder.decode(inputLogBytes)),
-        header: headerBytes ? parseBk2Header(decoder.decode(headerBytes)) : {}
+        header
       };
     }
     const text = decoder.decode(bytes);
@@ -1791,14 +1811,19 @@
   // src/movie.ts
   var POWER_ON_BOOT_FRAMES = 7;
   function movieBootFrames(header) {
+    let core;
     let newPpu;
     let hasVersion = false;
     let hasMovieVersion = false;
     for (const [key, value] of Object.entries(header)) {
       const lower = key.toLowerCase();
-      if (lower === "newppu") newPpu = value.trim();
+      if (lower === "core") core = value.trim().toLowerCase();
+      else if (lower === "newppu") newPpu = value.trim();
       else if (lower === "version") hasVersion = true;
       else if (lower === "movieversion") hasMovieVersion = true;
+    }
+    if (core === "quicknes") {
+      return POWER_ON_BOOT_FRAMES - 1;
     }
     if (newPpu === "0" || hasVersion && !hasMovieVersion && newPpu !== "1") {
       return POWER_ON_BOOT_FRAMES + 1;
@@ -2345,7 +2370,7 @@
     }
     checkPlatformContact(box) {
       if (this.state === PlayerState.Climbing || !playerInVerticalContactRange(this.y)) return "miss";
-      const playerBox = this.collisionBox;
+      const playerBox = this.controlCollisionBox && this.x === this.postStepX && this.y === this.postStepY ? this.controlCollisionBox : this.collisionBox;
       if (!boxesOverlap(box, playerBox, true)) return "miss";
       const { left, right, top, bottom } = playerBox;
       const platformBottom = box.bottom & 255;
@@ -2578,7 +2603,7 @@
     }
     clampToViewport(minX, maxX, directions) {
       if (this.x > minX && this.x <= maxX) return;
-      const leavingLeft = this.x <= minX;
+      const leavingLeft = this.x <= minX || this.x > minX + 255;
       this.x = leavingLeft ? minX : maxX;
       if (directions !== (leavingLeft ? Right_Dir : Left_Dir)) this.xSpeed = 0;
     }
@@ -3883,122 +3908,125 @@
 
   // src/nmiEstimate.ts
   var DEFAULT_NMI_ESTIMATE_PARAMS = {
-    budget: 23550,
-    playerCrouchNoScroll: 2955,
-    playerNoScrollLockedOrStill: 2860,
-    playerGrounded: 2628,
-    playerAirborne: 2737,
-    hitShattered: 2900,
-    hitBumped: 920,
+    budget: 23717,
+    playerCrouchNoScroll: 3213,
+    playerNoScrollLockedOrStill: 3260,
+    playerGrounded: 3093,
+    playerAirborne: 2909,
+    hitShattered: 2076,
+    hitBumped: 895,
     fireballNonFiery: 100,
-    fireballBase: 303,
-    fireballSpawn: 124,
-    fireballExplosionActive: 195,
-    fireballExplosionDone: 60,
-    fireballActive: 1120,
-    fireballErased: 459,
-    fireballSpawnedExtra: 120,
-    fireballHitExtra: 381,
+    fireballBase: 307,
+    fireballSpawn: 138,
+    fireballExplosionActive: 148,
+    fireballExplosionDone: 67,
+    fireballActive: 1352,
+    fireballBounced: 134,
+    fireballErased: 570,
+    fireballSpawnedExtra: 107,
+    fireballHitExtra: 311,
     fireballHitCheckFallback: 432,
-    fireballHitCheckBase: 200,
-    fireballHitCheckPlatform: 12,
-    fireballHitCheckFlattened: 18,
-    fireballHitCheckMasked: 18,
-    fireballHitCheckLeft: 58,
-    fireballHitCheckRight: 97,
-    fireballHitCheckOverlap: 124,
-    airBubble: 531,
-    enemyBase: 700,
-    enemyEmptySlot: 210,
-    enemyEmptySlotSpecial: 90,
-    enemyEmptySlotNoLoad: 44,
-    enemyBowserDisguise: 1800,
-    enemyBowserEven: 3495,
-    enemyBowserOdd: 1726,
-    enemyBowserJump: 120,
-    enemyFirebarOffscreen: 501,
-    enemyFirebarLong: 5e3,
-    enemyFirebarShort: 2927,
+    fireballHitCheckBase: 111,
+    fireballHitCheckPlatform: 48,
+    fireballHitCheckFlattened: 19,
+    fireballHitCheckMasked: 72,
+    fireballHitCheckLeft: 18,
+    fireballHitCheckRight: 25,
+    fireballHitCheckOverlap: 113,
+    airBubble: 690,
+    enemyBase: 717,
+    enemyEmptySlot: 400,
+    enemyEmptySlotSpecial: 191,
+    enemyEmptySlotNoLoad: 112,
+    enemyBowserDisguise: 1930,
+    enemyBowserEven: 3700,
+    enemyBowserOdd: 1924,
+    enemyBowserJump: 346,
+    enemyBowserFlame: 1399,
+    enemyFirebarOffscreen: 599,
+    enemyFirebarLong: 4285,
+    enemyFirebarShort: 2638,
+    enemyFirebarBall: 98,
     enemyPipePlant: 1960,
-    enemyPodobooHigh: 2400,
-    enemyPodobooLow: 2600,
-    enemyHammerBro: 2482,
-    enemyBulletBillCannon: 117,
-    enemyBulletBill: 1736,
-    enemyLakitu: 2902,
-    enemySpiny: 2700,
-    enemyBlooberCheep: 2179,
-    enemyParatroopaOffscreen: 2300,
-    enemyParatroopa: 2730,
+    enemyPodobooHigh: 2319,
+    enemyPodobooLow: 2346,
+    enemyHammerBro: 2679,
+    enemyBulletBillCannon: 150,
+    enemyBulletBill: 1983,
+    enemyLakitu: 3337,
+    enemySpiny: 2556,
+    enemyBlooberCheep: 2162,
+    enemyParatroopaOffscreen: 2223,
+    enemyParatroopa: 2587,
     enemyBalanceLift: 1950,
     enemySmallLiftOnscreen: 1400,
     enemySmallLiftOffscreen: 1100,
-    enemyPlatformOnscreen: 1850,
+    enemyPlatformOnscreen: 2114,
     enemyPlatformOffscreen: 974,
-    enemyJumpspring: 1400,
-    enemyVineSpecial: 1247,
+    enemyJumpspring: 1191,
+    enemyVineSpecial: 1506,
     enemyVine: 125,
     enemyRetainer: 1e3,
-    enemyNoRun: 106,
-    enemyCastleFlag: 741,
-    enemyOrdinaryPowerUp: 1206,
-    enemyNormalDefeatedOffscreen: 2400,
-    enemyNormalDefeated: 1785,
-    enemyNormalSliding: 2800,
-    enemyNormalStunned: 2200,
-    enemyNormalOffscreenFar: 1500,
-    enemyNormalOffscreen: 1423,
-    enemyNormalBase: 2650,
-    enemyNormalPairOdd: 140,
-    enemyNormalPairEven: 100,
+    enemyNoRun: 105,
+    enemyCastleFlag: 566,
+    enemyOrdinaryPowerUp: 1500,
+    enemyNormalDefeatedOffscreen: 2640,
+    enemyNormalDefeated: 1918,
+    enemyNormalSliding: 3098,
+    enemyNormalStunned: 2137,
+    enemyNormalOffscreenFar: 1800,
+    enemyNormalOffscreen: 1808,
+    enemyNormalBase: 2540,
+    enemyNormalPairOdd: 125,
+    enemyNormalPairEven: 43,
     enemyFallback: 200,
-    enemyScorePopup: 120,
+    enemyScorePopup: 67,
     enemySpawned: 280,
-    enemySpawnedPipePlant: 227,
+    enemySpawnedPipePlant: 215,
     enemyPipePlantErased: 1080,
-    enemyPipePlantDefeatedVisible: 1700,
-    enemyPipePlantDefeatedHidden: 1320,
-    enemyPipePlantVisibleOnscreen: 1900,
-    enemyPipePlantVisibleOffscreen: 1850,
-    enemyPipePlantHiddenOnscreen: 1900,
+    enemyPipePlantDefeatedVisible: 1775,
+    enemyPipePlantDefeatedHidden: 1302,
+    enemyPipePlantVisibleOnscreen: 1619,
+    enemyPipePlantVisibleOffscreen: 1871,
+    enemyPipePlantHiddenOnscreen: 2280,
     enemyPipePlantHiddenOffscreen: 1800,
-    enemyPipePlantEvenExtra: 100,
+    enemyPipePlantEvenExtra: 334,
     enemyVineShort: 160,
-    cannonBase: 141,
-    cannonWater: 21,
-    cannonBillLaunched: 2050,
-    cannonBillUnlaunched: 2100,
-    cannonBillErased: 250,
+    cannonBase: 139,
+    cannonWater: 20,
+    cannonBillLaunched: 2083,
+    cannonBillUnlaunched: 2104,
+    cannonBillErased: 246,
     cannonSpawn: 120,
-    playerGfxThrowing: 1100,
-    playerGfxNormal: 1295,
-    blockBase: 126,
-    blockActive: 926,
-    blockActiveHas: 152,
-    blockShattered: 1350,
+    playerGfxThrowing: 1707,
+    playerGfxNormal: 1347,
+    blockBase: 109,
+    blockActive: 904,
+    blockActiveHas: 43,
+    blockShattered: 1128,
     blockWroteTile: 290,
-    miscBase: 148,
+    miscBase: 140,
     miscHammerUnpositioned: 150,
     miscHammerOffscreen: 250,
-    miscHammerAirborneHit: 950,
-    miscHammerAirborne: 900,
-    miscHammerCharging: 300,
+    miscHammerAirborneHit: 1087,
+    miscHammerAirborne: 873,
+    miscHammerCharging: 724,
     miscCoinExpired: 215,
-    miscCoin: 450,
-    timerBase: 111,
-    timerWrote: 297,
-    colorWrote: 200,
-    parserTask73: 2600,
-    parserTask6215: 2200,
-    parserTask4: 145,
-    parserTask0: 644,
+    miscCoin: 567,
+    timerBase: 108,
+    timerWrote: 513,
+    colorWrote: 187,
+    parserTask73: 2578,
+    parserTask6215: 2230,
+    parserTask4: 141,
+    parserTask0: 898,
     parserPendingRemoval: 15,
-    parserIdle: 29,
-    slotFiveIdle: 117,
-    slotFiveActiveBase: 1360,
-    slotFiveActivePhase: 148,
-    slotFiveFlower: 1208,
-    slotFiveOther: 1850
+    parserIdle: 57,
+    slotFiveIdle: 61,
+    slotFiveActiveBase: 1630,
+    slotFiveActivePhase: 180,
+    slotFiveFlower: 1901,
+    slotFiveOther: 2220
   };
   function computeNmiEstimateBreakdown(input, params) {
     if (input.suppressed) {
@@ -4019,9 +4047,9 @@
     }
     const playerControl = (input.isCrouching && !input.scrolledThisStep ? params.playerCrouchNoScroll : !input.scrolledThisStep && (input.scrollLocked || input.playerXSpeed === 0) ? params.playerNoScrollLockedOrStill : input.playerState === 0 ? params.playerGrounded : params.playerAirborne) + (input.hitThisStep === "shattered" ? params.hitShattered : input.hitThisStep === "bumped" ? params.hitBumped : 0);
     const f = input.fireball;
-    const fireball = f.nonFiery ? params.fireballNonFiery : params.fireballBase + f.spawned * params.fireballSpawn + f.explosionActive * params.fireballExplosionActive + f.explosionDone * params.fireballExplosionDone + f.active * params.fireballActive + f.erased * params.fireballErased + f.spawnedActive * params.fireballSpawnedExtra + f.hit * params.fireballHitExtra + f.hitCheckFallback * params.fireballHitCheckFallback + f.hitCheckRuns * params.fireballHitCheckBase + f.hitCheckPlatform * params.fireballHitCheckPlatform + f.hitCheckFlattened * params.fireballHitCheckFlattened + f.hitCheckMasked * params.fireballHitCheckMasked + f.hitCheckLeft * params.fireballHitCheckLeft + f.hitCheckRight * params.fireballHitCheckRight + f.hitCheckOverlap * params.fireballHitCheckOverlap + input.airBubbleSlots * params.airBubble;
+    const fireball = f.nonFiery ? params.fireballNonFiery : params.fireballBase + f.spawned * params.fireballSpawn + f.explosionActive * params.fireballExplosionActive + f.explosionDone * params.fireballExplosionDone + f.active * params.fireballActive + f.bounced * params.fireballBounced + f.erased * params.fireballErased + f.spawnedActive * params.fireballSpawnedExtra + f.hit * params.fireballHitExtra + f.hitCheckFallback * params.fireballHitCheckFallback + f.hitCheckRuns * params.fireballHitCheckBase + f.hitCheckPlatform * params.fireballHitCheckPlatform + f.hitCheckFlattened * params.fireballHitCheckFlattened + f.hitCheckMasked * params.fireballHitCheckMasked + f.hitCheckLeft * params.fireballHitCheckLeft + f.hitCheckRight * params.fireballHitCheckRight + f.hitCheckOverlap * params.fireballHitCheckOverlap + input.airBubbleSlots * params.airBubble;
     const e = input.enemy;
-    const enemy = params.enemyBase + e.empty * params.enemyEmptySlot + e.emptySpecial * params.enemyEmptySlotSpecial + e.emptyNoLoad * params.enemyEmptySlotNoLoad + e.bowserDisguise * params.enemyBowserDisguise + e.bowserEven * params.enemyBowserEven + e.bowserOdd * params.enemyBowserOdd + e.bowserJump * params.enemyBowserJump + e.firebarOffscreen * params.enemyFirebarOffscreen + e.firebarLong * params.enemyFirebarLong + e.firebarShort * params.enemyFirebarShort + e.pipePlant * params.enemyPipePlant + e.podobooHigh * params.enemyPodobooHigh + e.podobooLow * params.enemyPodobooLow + e.hammerBro * params.enemyHammerBro + e.bulletBillCannon * params.enemyBulletBillCannon + e.bulletBill * params.enemyBulletBill + e.lakitu * params.enemyLakitu + e.spiny * params.enemySpiny + e.blooberCheep * params.enemyBlooberCheep + e.paratroopaOffscreen * params.enemyParatroopaOffscreen + e.paratroopa * params.enemyParatroopa + e.balanceLift * params.enemyBalanceLift + e.smallLiftOnscreen * params.enemySmallLiftOnscreen + e.smallLiftOffscreen * params.enemySmallLiftOffscreen + e.platformOnscreen * params.enemyPlatformOnscreen + e.platformOffscreen * params.enemyPlatformOffscreen + e.jumpspring * params.enemyJumpspring + e.vineSpecial * params.enemyVineSpecial + e.vine * params.enemyVine + e.retainer * params.enemyRetainer + e.noRun * params.enemyNoRun + e.castleFlag * params.enemyCastleFlag + e.ordinaryPowerUp * params.enemyOrdinaryPowerUp + e.normalDefeatedOffscreen * params.enemyNormalDefeatedOffscreen + e.normalDefeated * params.enemyNormalDefeated + e.normalSliding * params.enemyNormalSliding + e.normalStunned * params.enemyNormalStunned + e.normalOffscreenFar * params.enemyNormalOffscreenFar + e.normalOffscreen * params.enemyNormalOffscreen + e.normalBase * params.enemyNormalBase + e.normalPairOdd * params.enemyNormalPairOdd + e.normalPairEven * params.enemyNormalPairEven + e.fallback * params.enemyFallback + e.scorePopup * params.enemyScorePopup + e.spawned * params.enemySpawned + e.spawnedPipePlant * params.enemySpawnedPipePlant + e.pipePlantErased * params.enemyPipePlantErased + e.pipePlantDefeatedVisible * params.enemyPipePlantDefeatedVisible + e.pipePlantDefeatedHidden * params.enemyPipePlantDefeatedHidden + e.pipePlantVisibleOnscreen * params.enemyPipePlantVisibleOnscreen + e.pipePlantVisibleOffscreen * params.enemyPipePlantVisibleOffscreen + e.pipePlantHiddenOnscreen * params.enemyPipePlantHiddenOnscreen + e.pipePlantHiddenOffscreen * params.enemyPipePlantHiddenOffscreen + e.pipePlantEvenExtra * params.enemyPipePlantEvenExtra + e.vineShort * params.enemyVineShort + slotFivePowerUpCycles(input, params);
+    const enemy = params.enemyBase + e.empty * params.enemyEmptySlot + e.emptySpecial * params.enemyEmptySlotSpecial + e.emptyNoLoad * params.enemyEmptySlotNoLoad + e.bowserDisguise * params.enemyBowserDisguise + e.bowserEven * params.enemyBowserEven + e.bowserOdd * params.enemyBowserOdd + e.bowserJump * params.enemyBowserJump + e.bowserFlame * params.enemyBowserFlame + e.firebarOffscreen * params.enemyFirebarOffscreen + e.firebarLong * params.enemyFirebarLong + e.firebarShort * params.enemyFirebarShort + e.firebarBalls * params.enemyFirebarBall + e.pipePlant * params.enemyPipePlant + e.podobooHigh * params.enemyPodobooHigh + e.podobooLow * params.enemyPodobooLow + e.hammerBro * params.enemyHammerBro + e.bulletBillCannon * params.enemyBulletBillCannon + e.bulletBill * params.enemyBulletBill + e.lakitu * params.enemyLakitu + e.spiny * params.enemySpiny + e.blooberCheep * params.enemyBlooberCheep + e.paratroopaOffscreen * params.enemyParatroopaOffscreen + e.paratroopa * params.enemyParatroopa + e.balanceLift * params.enemyBalanceLift + e.smallLiftOnscreen * params.enemySmallLiftOnscreen + e.smallLiftOffscreen * params.enemySmallLiftOffscreen + e.platformOnscreen * params.enemyPlatformOnscreen + e.platformOffscreen * params.enemyPlatformOffscreen + e.jumpspring * params.enemyJumpspring + e.vineSpecial * params.enemyVineSpecial + e.vine * params.enemyVine + e.retainer * params.enemyRetainer + e.noRun * params.enemyNoRun + e.castleFlag * params.enemyCastleFlag + e.ordinaryPowerUp * params.enemyOrdinaryPowerUp + e.normalDefeatedOffscreen * params.enemyNormalDefeatedOffscreen + e.normalDefeated * params.enemyNormalDefeated + e.normalSliding * params.enemyNormalSliding + e.normalStunned * params.enemyNormalStunned + e.normalOffscreenFar * params.enemyNormalOffscreenFar + e.normalOffscreen * params.enemyNormalOffscreen + e.normalBase * params.enemyNormalBase + e.normalPairOdd * params.enemyNormalPairOdd + e.normalPairEven * params.enemyNormalPairEven + e.fallback * params.enemyFallback + e.scorePopup * params.enemyScorePopup + e.spawned * params.enemySpawned + e.spawnedPipePlant * params.enemySpawnedPipePlant + e.pipePlantErased * params.enemyPipePlantErased + e.pipePlantDefeatedVisible * params.enemyPipePlantDefeatedVisible + e.pipePlantDefeatedHidden * params.enemyPipePlantDefeatedHidden + e.pipePlantVisibleOnscreen * params.enemyPipePlantVisibleOnscreen + e.pipePlantVisibleOffscreen * params.enemyPipePlantVisibleOffscreen + e.pipePlantHiddenOnscreen * params.enemyPipePlantHiddenOnscreen + e.pipePlantHiddenOffscreen * params.enemyPipePlantHiddenOffscreen + e.pipePlantEvenExtra * params.enemyPipePlantEvenExtra + e.vineShort * params.enemyVineShort + slotFivePowerUpCycles(input, params);
     const playerGfx = input.throwingRows !== 0 ? params.playerGfxThrowing : params.playerGfxNormal;
     const block = params.blockBase + (input.steppedActiveBlock ? params.blockActive + (input.hasActiveBlock ? params.blockActiveHas : 0) : 0) + input.steppedShatteredCount * params.blockShattered + (input.wroteBlockTileThisStep && input.hitThisStep === void 0 ? params.blockWroteTile : 0);
     const timer = params.timerBase + (input.timerWroteThisStep ? params.timerWrote : 0) + (input.colorWroteThisStep ? params.colorWrote : 0);
@@ -4059,13 +4087,13 @@
 
   // src/miscObjects.ts
   var JumpingCoin = class {
-    constructor(x, y) {
+    constructor(x, y, residue) {
       this.x = x;
       this.y = y;
       this.ySpeed = -5;
-      this.yPositionFraction = 0;
-      this.yMoveForce = 0;
       this.state = 1;
+      this.yPositionFraction = residue.yPositionFraction;
+      this.yMoveForce = residue.yMoveForce;
     }
     tick(frame, scrollAmount) {
       if (this.state === 1) {
@@ -4082,22 +4110,37 @@
   function hasOffscreenBits(x, y, rightLimit) {
     return x <= 0 || x >= rightLimit || y < -7 || y >= 224;
   }
+  function buildMiscCollisionBox(hammerX, hammerY, screenLeftX, refX) {
+    let ulX = hammerX - screenLeftX & 255;
+    let drX = ulX + 8 & 255;
+    const midX = screenLeftX + 128 & 65535;
+    if ((refX & 65535) < midX) {
+      if (ulX >= 160) {
+        if (drX >= 128) drX = 0;
+        ulX = 0;
+      }
+    } else if (drX < 128) {
+      if (ulX < 128) ulX = 255;
+      drX = 255;
+    }
+    return { left: screenLeftX + ulX, right: screenLeftX + drX, top: hammerY, bottom: hammerY + 8 };
+  }
   var Hammer = class {
-    constructor(readOwner) {
+    constructor(readOwner, residue) {
       this.readOwner = readOwner;
+      this.residue = residue;
       this.state = 16;
       this.boxScreenLeftX = 0;
-      this.playerContact = false;
       this.positioned = false;
-      this.x = 0;
       this.y = 0;
       this.xSpeed = 0;
       this.ySpeed = 0;
-      this.xPositionFraction = 0;
-      this.yPositionFraction = 0;
-      this.yMoveForce = 0;
+      this.x = residue.x;
+      this.xPositionFraction = residue.xPositionFraction;
+      this.yPositionFraction = residue.yPositionFraction;
+      this.yMoveForce = residue.yMoveForce;
     }
-    step(frame, screenLeftX, offscreenBitsSet, player) {
+    step(frame, screenLeftX, offscreenBitsSet, refX, player) {
       if (!player?.isFrozen) {
         if (this.state === 1) {
           imposeGravity(this, 16, 4);
@@ -4110,11 +4153,15 @@
               player.collisionBoxForLateContact(screenLeftX),
               true
             );
-            if (overlap && !this.playerContact) {
-              this.xSpeed = -this.xSpeed;
-              player.takeEnemyHit();
+            if (overlap) {
+              if (!this.residue.collisionFlag) {
+                this.residue.collisionFlag = true;
+                this.xSpeed = -this.xSpeed;
+                player.takeEnemyHit();
+              }
+            } else {
+              this.residue.collisionFlag = false;
             }
-            this.playerContact = overlap;
           }
         } else {
           const owner = this.readOwner();
@@ -4128,19 +4175,31 @@
           this.y = owner.y - 10 & 255;
           this.positioned = true;
         }
+        this.residue.x = this.x;
+        this.residue.xPositionFraction = this.xPositionFraction;
+        this.residue.yPositionFraction = this.yPositionFraction;
+        this.residue.yMoveForce = this.yMoveForce;
       }
       const x = this.x - screenLeftX;
       if (!this.positioned) return;
       if (hasOffscreenBits(x, this.y, 248)) return false;
       this.boxScreenLeftX = screenLeftX;
-      this.collisionBox = { left: this.x, right: this.x + 8, top: this.y, bottom: this.y + 8 };
+      this.collisionBox = buildMiscCollisionBox(this.x, this.y, screenLeftX, refX);
       return { x: this.x, y: this.y, pose: this.state === 1 && !player?.isFrozen ? frame >> 2 & 3 : 0 };
     }
   };
   var MiscObjects = class {
-    constructor(params = DEFAULT_NMI_ESTIMATE_PARAMS) {
+    constructor(params = DEFAULT_NMI_ESTIMATE_PARAMS, blockSlotX = [0, 0, 0, 0]) {
       this.params = params;
+      this.blockSlotX = blockSlotX;
       this.slots = new Array(9).fill(void 0);
+      this.slotResidue = Array.from({ length: 9 }, () => ({
+        x: 0,
+        xPositionFraction: 0,
+        yPositionFraction: 0,
+        yMoveForce: 0,
+        collisionFlag: false
+      }));
       this.offscreenBitsSet = false;
       this.visible = [];
       this.visibleHammers = [];
@@ -4163,12 +4222,15 @@
     }
     spawnCoin(blockX, blockY) {
       const free = this.slots.lastIndexOf(void 0);
-      this.slots[free >= 6 ? free : 8] = new JumpingCoin(blockX + 5, blockY - 16);
+      const slot = free >= 6 ? free : 8;
+      const residue = this.slotResidue[slot];
+      residue.x = blockX + 5;
+      this.slots[slot] = new JumpingCoin(residue.x, blockY - 16, residue);
     }
     spawnHammer(owner, random, enemySlotOccupied) {
       const slot = random & 7 || random & 8;
       if (this.slots[slot] !== void 0 || enemySlotOccupied(4 + Math.floor(slot / 3))) return false;
-      this.slots[slot] = new Hammer(typeof owner === "function" ? owner : () => owner);
+      this.slots[slot] = new Hammer(typeof owner === "function" ? owner : () => owner, this.slotResidue[slot]);
       return true;
     }
     step(frame, scrollAmount, screenLeftX = 0, player, spriteBases) {
@@ -4185,7 +4247,8 @@
         if (object instanceof Hammer) {
           const airborne = object.state === 1;
           const checkHit = airborne && oddFrame && !this.offscreenBitsSet && !player?.isFrozen;
-          const sprite = object.step(frame, screenLeftX, this.offscreenBitsSet, player);
+          const refX = i < 4 ? this.blockSlotX[i] ?? 0 : this.slotResidue[i - 4].x;
+          const sprite = object.step(frame, screenLeftX, this.offscreenBitsSet, refX, player);
           if (sprite === void 0) counts.hammerUnpositioned++;
           else if (sprite === false) counts.hammerOffscreen++;
           else if (airborne) {
@@ -4199,15 +4262,22 @@
             if (oamOffset !== void 0) sprite.oamOffset = oamOffset;
             this.visibleHammers.push(sprite);
           }
-        } else if (!object.tick(frame, scrollAmount)) {
-          this.slots[i] = void 0;
-          counts.coinExpired++;
         } else {
-          this.offscreenBitsSet = hasOffscreenBits(object.x - screenLeftX, object.y, 232);
-          const sprite = { x: object.x, y: object.y, spinFrame: object.state === 1 ? frame >> 1 & 3 : void 0 };
-          if (oamOffset !== void 0) sprite.oamOffset = oamOffset;
-          this.visible.push(sprite);
-          counts.coin++;
+          const alive = object.tick(frame, scrollAmount);
+          const residue = this.slotResidue[i];
+          residue.x = object.x;
+          residue.yPositionFraction = object.yPositionFraction;
+          residue.yMoveForce = object.yMoveForce;
+          if (!alive) {
+            this.slots[i] = void 0;
+            counts.coinExpired++;
+          } else {
+            this.offscreenBitsSet = hasOffscreenBits(object.x - screenLeftX, object.y, 232);
+            const sprite = { x: object.x, y: object.y, spinFrame: object.state === 1 ? frame >> 1 & 3 : void 0 };
+            if (oamOffset !== void 0) sprite.oamOffset = oamOffset;
+            this.visible.push(sprite);
+            counts.coin++;
+          }
         }
       }
     }
@@ -5269,6 +5339,7 @@
       this.tail = tail;
       this.boundBoxControl = 3;
       this.spinState = 0;
+      this.lastVisibleBalls = 0;
       const variant = id - FirstShortFirebar;
       this.x = x + 4;
       this.y = y + 4 & 255;
@@ -5293,12 +5364,14 @@
       const pivotOamOffset = spriteOffsets?.[this.frontSlot];
       const duplicateOamOffset = tailSlot === void 0 ? void 0 : spriteOffsets?.[tailSlot];
       const segmentCount = this.id === LongFirebar ? 11 : 5;
+      let visibleBalls = 0;
       for (let segment = 0; segment < segmentCount; segment++) {
         const offsets = firebarOffsets[segment];
         const dx = offsets[Math.min(horizontal, 16 - horizontal)];
         const dy = offsets[Math.min(vertical, 16 - vertical)];
         const segmentX = x + ((mirror & 1) !== 0 ? dx : -dx) & 255;
         const hidden = Math.abs(segmentX - x) >= 89;
+        if (!hidden) visibleBalls++;
         if (hidden && this.id !== LongFirebar) continue;
         const y = hidden ? 248 : this.y + ((mirror & 2) !== 0 ? dy : -dy) & 255;
         const part = { x: segmentX, y };
@@ -5306,6 +5379,7 @@
         if (base !== void 0) part.oamOffset = base + 4 * (segment < 5 ? segment + 1 : segment - 5);
         segments.push(part);
       }
+      this.lastVisibleBalls = visibleBalls;
       const firebar = { alternate: (frame & 4) !== 0, segments, ...pivotOamOffset === void 0 ? {} : { pivotOamOffset } };
       return { x, y: this.y, flipH: (frame & 8) !== 0, firebar };
     }
@@ -6121,6 +6195,7 @@
       this.stagedLinkedTileOwners.clear();
     }
     stepBridgeCollapse(screenLeftX, player, nmiFrame, spriteOffsets) {
+      this._enemyCounts = emptyEnemyCounts();
       this.hideSprites();
       const bowser = this.findBowser();
       if (!bowser || bowser.defeated || bowser.bridgeFalling && (bowser.y & 255) >= 224) {
@@ -6302,7 +6377,7 @@
         } else if (enemy instanceof CheepCheepEnemy) {
           if (enemy.defeated) continue;
           enemy.screenX = enemy.x - screenLeftX;
-          this.defeatFish(enemy, false);
+          this.defeatFish(enemy, false, playerX);
         } else if (enemy instanceof BlooberEnemy) {
           if (enemy.defeated) continue;
           enemy.screenX = enemy.x - screenLeftX;
@@ -6355,6 +6430,7 @@
       if (body instanceof OccupiedBowserRear && body.frameTimer > 0) body.frameTimer--;
     }
     stepSlots(slotLimit, screenLeftX, areaTasksRemaining, areaPlayer, scriptedMovement, timersRunning, playerSpriteX, sharedIntervalTick, scrollAmount = 0, nmiFrame, spriteOffsets, popupAlternateOffset, slotFiveTimerTicked = false) {
+      this._enemyCounts = emptyEnemyCounts();
       const player = scriptedMovement ? void 0 : areaPlayer;
       let platformDisplacement = 0;
       this.lastScreenLeftX = screenLeftX;
@@ -6421,8 +6497,7 @@
           this.composeBowserScore(rear, alternatePair ? void 0 : rear.disguise, ownOffset, popupAlternateOffset, true);
         } else this.unreservedBowserRears.delete(slot);
       };
-      const counts = emptyEnemyCounts();
-      this._enemyCounts = counts;
+      const counts = this._enemyCounts;
       let preSlotEnemy;
       let prePlantVisible = false;
       let preSlotClass;
@@ -6892,6 +6967,7 @@
           if (linked) this.writeLinkedBank(ownOffset, draw);
           this.saveFireballBox(slot, enemy, screenLeftX, enemy instanceof FlyingCheepCheepEnemy ? enemy.boundBoxControl : 9);
           if (enemy.y >= 256) {
+            if (enemy.y < 512 && !areaPlayer?.isFrozen) moveObjectHorizontally(enemy);
             this.eraseSlot(slot);
             continue;
           }
@@ -6904,11 +6980,11 @@
             if (!player.overlapsBox(box)) {
               enemy.playerContact = false;
             } else if (player.isStarInvincible) {
-              this.defeatFish(enemy, false);
+              this.defeatFish(enemy, false, player.x);
             } else if (!enemy.playerContact) {
               enemy.playerContact = true;
               if (this.areaType !== AreaType.Water && (player.ySpeed > 0 || player.y + 12 < enemy.y || this.stompTimer !== 0)) {
-                this.defeatFish(enemy, true);
+                this.defeatFish(enemy, true, player.x);
                 player.bounceFromStomp(-3);
               } else {
                 player.takeEnemyHit();
@@ -7073,6 +7149,7 @@
             this.enemyGraphicsScratch = enemy.spinState >> 8;
             const tailSlot = enemy.id === LongFirebar ? this.sharedDuplicate?.slot ?? enemy.duplicateSlot : void 0;
             const sprite = enemy.sprite(x, phase, spriteOffsets, tailSlot);
+            counts.firebarBalls += enemy.lastVisibleBalls;
             const { pivotOamOffset, segments } = sprite.firebar;
             if (pivotOamOffset !== void 0) this.stagedLinkedTileOwners.set(pivotOamOffset, sprite);
             for (const { oamOffset } of segments) {
@@ -7159,6 +7236,7 @@
           if (linked) this.writeLinkedBank(ownOffset, draw);
           this.saveFireballBox(slot, enemy, screenLeftX, enemy.boundBoxControl);
           if (bouncing && enemy.y >= 256) {
+            if (enemy.y < 512 && !frozen) moveObjectHorizontally(enemy);
             this.eraseSlot(slot);
             continue;
           }
@@ -7529,6 +7607,7 @@
         if (enemy.frameTimer === 0) counts.bowserJump++;
         return charge(enemy.disguise !== void 0 ? "bowserDisguise" : evenContactFrame ? "bowserEven" : "bowserOdd");
       }
+      if (enemy instanceof BowserFlameEnemy) return charge("bowserFlame");
       if (enemy instanceof FirebarEnemy) {
         if (slot === enemy.duplicateSlot) return charge("emptyNoLoad");
         const x = enemy.x - screenLeftX;
@@ -8462,10 +8541,19 @@
         this.queueSquareOneCue?.(Sfx_EnemySmack);
       }
     }
-    defeatFish(enemy, stomped) {
-      if (stomped) this.queuePoints(enemy, 2);
-      enemy.defeat(stomped ? 0 : this.areaType === AreaType.Water ? -1 : -3);
-      if (!stomped) {
+    defeatFish(enemy, stomped, playerX) {
+      if (stomped) {
+        this.queuePoints(enemy, 2);
+        if (enemy instanceof FlyingCheepCheepEnemy && enemy.retainedDirection === void 0) {
+          enemy.retainedDirection = enemy.xSpeed < 0 ? Left_Dir : Right_Dir;
+        }
+        enemy.xSpeed = 0;
+        enemy.defeat(0);
+      } else {
+        const movingRight = enemy.x >= playerX;
+        if (enemy instanceof FlyingCheepCheepEnemy) enemy.retainedDirection = movingRight ? Right_Dir : Left_Dir;
+        enemy.xSpeed = movingRight ? 16 : -16;
+        enemy.defeat(this.areaType === AreaType.Water ? -1 : -3);
         this.queuePoints(enemy, 2);
         this.queueSquareOneCue?.(Sfx_EnemySmack);
       }
@@ -8724,9 +8812,11 @@
       bowserEven: 0,
       bowserOdd: 0,
       bowserJump: 0,
+      bowserFlame: 0,
       firebarOffscreen: 0,
       firebarLong: 0,
       firebarShort: 0,
+      firebarBalls: 0,
       pipePlant: 0,
       podobooHigh: 0,
       podobooLow: 0,
@@ -9237,6 +9327,8 @@
       this.shatteredBricks = [void 0, void 0];
       // SprObject_YMF_Dummy: bounce/upper pairs at slot, lower pairs at slot + 2.
       this.yPositionFractions = [0, 0, 0, 0];
+      // Block_PageLoc/Block_X_Position: bounce/upper pairs at slot, lower pairs at slot + 2.
+      this.blockSlotX = [0, 0, 0, 0];
       this.nextSlot = 0;
       this.nextChunks = [];
       this.visibleChunks = [];
@@ -9250,7 +9342,7 @@
       this._wroteBlockTileThisStep = false;
       this._steppedActiveBlock = false;
       this._steppedShatteredCount = 0;
-      this.miscObjects = new MiscObjects(estimateParams);
+      this.miscObjects = new MiscObjects(estimateParams, this.blockSlotX);
       this.powerUp = new PowerUpSlot(blocks, areaType === AreaType.Water, claimPowerUpSlot);
     }
     get coins() {
@@ -9321,6 +9413,7 @@
       this.cooldown = 16;
       const x = column * 16;
       const y = row * 16 + 32;
+      this.blockSlotX[slot] = x;
       if (row > 0 && this.blocks.getMetatile(column, row - 1) === 194 && this.tryCollectCoin(column, row - 1)) {
         this.miscObjects.spawnCoin(x, y);
       }
@@ -9339,6 +9432,7 @@
       };
       this.replacements[slot] = replacement;
       if (shattered) {
+        this.blockSlotX[slot + 2] = x;
         this.shatteredBricks[slot] = new ShatteredBrick(x, y, this.yPositionFractions[slot], this.yPositionFractions[slot + 2]);
         this.noiseCue = Sfx_BrickShatter;
         this._score += 50;
@@ -9473,6 +9567,8 @@
         if (base !== void 0) this.stagedOamGroups.push(base);
         brick.top.step();
         brick.bottom.step();
+        this.blockSlotX[slot] = brick.top.x;
+        this.blockSlotX[slot + 2] = brick.bottom.x;
         this.yPositionFractions[slot] = brick.top.yPositionFraction;
         this.yPositionFractions[slot + 2] = brick.bottom.yPositionFraction;
         const origin = brick.x - scrollX & 255;
@@ -9610,6 +9706,7 @@
       this.xPositionFraction = 0;
       this.yPositionFraction = 0;
       this.yMoveForce = 0;
+      this.bouncedOnLastStep = false;
       this.bouncing = false;
     }
     launch(player) {
@@ -9622,6 +9719,7 @@
       this.ySpeed = 4;
     }
     step(blocks, scrollX, frame, player) {
+      this.bouncedOnLastStep = false;
       if (this.state === 0) return;
       if (this.state >= 128) {
         const explosionFrame = (this.state++ & 7) >> 1;
@@ -9642,6 +9740,7 @@
           this.ySpeed = -3;
           this.y &= ~7;
           this.bouncing = true;
+          this.bouncedOnLastStep = true;
         }
       } else {
         this.bouncing = false;
@@ -9745,6 +9844,7 @@
         } else if (prevState === 1) {
           if (fireball.state === 0) counts.erased++;
           else counts.active++;
+          if (fireball.bouncedOnLastStep) counts.bounced++;
           if (index === spawnedSlot) counts.spawnedActive++;
           if (hit) counts.hit++;
         }
@@ -9762,6 +9862,7 @@
       explosionActive: 0,
       explosionDone: 0,
       active: 0,
+      bounced: 0,
       erased: 0,
       spawnedActive: 0,
       hit: 0,
@@ -9998,6 +10099,7 @@
   var SPRITE_SHUFFLE_AMOUNTS = [88, 72, 56];
   var WORLD_SELECT_DEBOUNCE_TICKS = 16;
   var DEMO_TIMER_RELOAD = 24;
+  var TITLE_SETUP_TICKS = 24;
   var GAME_OVER_SCREEN_TICKS = 18;
   var INTERMEDIATE_SCREEN_TICKS = 7;
   var GAME_TIMER_TICKS = 24;
@@ -10751,7 +10853,7 @@
           this.spriteX = this.player.x - this.scrollX;
           return;
         }
-        const warpGroup = this.warpZoneControl;
+        const warpGroup = this.warpZoneControl === 0 ? 0 : (this.warpZoneControl & 3) + 4;
         if (!entranceMotion && !walkingToCastle && this.player.verticalPipeContact && (warpGroup === 0 || warpGroup === 4 || warpGroup === 5 || warpGroup === 6)) {
           const x = this.player.x & 255;
           const world = warpGroup === 0 ? void 0 : WarpZoneDestinations[warpGroup][x < 96 ? 0 : x < 160 ? 1 : 2];
@@ -10997,7 +11099,7 @@
       this.savedScrollDisplacement = combinedDisplacement;
       this.platformDisplacement = 0;
       if (this.scrollLocked) return 0;
-      const amount = getScrollAmount(this.spriteX, combinedDisplacement, this.player.sideCollisionTimer);
+      const amount = getScrollAmount(this.spriteX & 255, combinedDisplacement, this.player.sideCollisionTimer);
       this.scrollX += amount;
       return amount;
     }
@@ -11268,6 +11370,7 @@
       this.topScoreStore = new TopScoreStore();
       this.demoTimer = DEMO_TIMER_RELOAD;
       this.demoActive = false;
+      this.titleSetupTicks = 0;
       this.gameOverScreenTimer = 0;
       this.intermediateScreenTimer = 0;
       this.continueWorld = World1;
@@ -11315,6 +11418,7 @@
       this.demoTimer = DEMO_TIMER_RELOAD;
       this.demoEngine = void 0;
       this.demoActive = false;
+      this.titleSetupTicks = 0;
       this.gameOverScreenTimer = 0;
       this.intermediateScreenTimer = 0;
       this.continueWorld = World1;
@@ -11504,6 +11608,14 @@
       for (let i = 0; i < shifts; i++) {
         advanceRandomRegister(this.randomRegister);
       }
+      this.titleSetupTicks = Math.max(0, Math.floor(options.titleSetupTicks ?? TITLE_SETUP_TICKS));
+      this.joypadMenuMask = 0;
+      this.demoTimer = DEMO_TIMER_RELOAD;
+      this.demoEngine = void 0;
+      this.demoActive = false;
+      this.worldSelectTimer = 0;
+      this.titleColorRotationIndex = 0;
+      this._titlePalette3Color = ColorRotatePalette[0];
       this._worldSelectUnlocked = options.worldSelectUnlocked === true;
       this.areaInitializedSinceStep = false;
       this.nmiOverranSinceStep = false;
@@ -11592,11 +11704,15 @@
           return this.initializeAreaTiming();
         }
       } else if (this.screen === "title") {
+        if (this.worldSelectTimer > 0) this.worldSelectTimer--;
+        if (this.titleSetupTicks > 0) {
+          this.titleSetupTicks--;
+          return void 0;
+        }
         if ((this.frameCounter & 7) === 0) {
           this._titlePalette3Color = ColorRotatePalette[this.titleColorRotationIndex];
           this.titleColorRotationIndex = (this.titleColorRotationIndex + 1) % ColorRotatePalette.length;
         }
-        if (this.worldSelectTimer > 0) this.worldSelectTimer--;
         if (this.demoActive) {
           if ((buttons & (Start_Button | Select_Button | B_Button)) !== 0) {
             this.resetTitle();
@@ -11821,6 +11937,7 @@
       this.demoTimer = DEMO_TIMER_RELOAD;
       this.demoEngine = void 0;
       this.demoActive = false;
+      this.titleSetupTicks = 0;
       this.swappedForRetry = false;
       this._numberOfPlayers = OnePlayerGame;
       this._currentPlayer = 0;
@@ -12047,6 +12164,7 @@
     if (options.frameCounter !== void 0) out.frameCounter = options.frameCounter;
     if (options.prngSeed !== void 0) out.prngSeedHex = formatRandomRegisterHex(options.prngSeed);
     if (options.prngInitialShifts !== void 0) out.prngInitialShifts = options.prngInitialShifts;
+    if (options.titleSetupTicks !== void 0) out.titleSetupTicks = options.titleSetupTicks;
     if (options.worldSelectUnlocked !== void 0) out.worldSelectUnlocked = options.worldSelectUnlocked;
     return Object.keys(out).length > 0 ? out : void 0;
   }
@@ -12060,6 +12178,7 @@
       if (parsed) out.prngSeed = parsed;
     }
     if (serialized.prngInitialShifts !== void 0) out.prngInitialShifts = serialized.prngInitialShifts;
+    if (serialized.titleSetupTicks !== void 0) out.titleSetupTicks = serialized.titleSetupTicks;
     if (serialized.worldSelectUnlocked !== void 0) out.worldSelectUnlocked = serialized.worldSelectUnlocked;
     return out;
   }
@@ -12078,6 +12197,9 @@
     }
     if (typeof record.prngInitialShifts === "number" && Number.isFinite(record.prngInitialShifts)) {
       out.prngInitialShifts = Math.floor(record.prngInitialShifts);
+    }
+    if (typeof record.titleSetupTicks === "number" && Number.isFinite(record.titleSetupTicks)) {
+      out.titleSetupTicks = Math.floor(record.titleSetupTicks);
     }
     if (typeof record.worldSelectUnlocked === "boolean") {
       out.worldSelectUnlocked = record.worldSelectUnlocked;
