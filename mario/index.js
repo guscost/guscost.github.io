@@ -2006,7 +2006,7 @@
     return metatile >= ClimbMTileUpperExt[metatile >> 6];
   }
   var MarioPlayer = class {
-    constructor(x, y, form = "small", underwater = false, queuePlayerPalette) {
+    constructor(x, y, form = "small", underwater = false, queuePlayerPalette, big = form !== "small") {
       this.x = x;
       this.y = y;
       this.underwater = underwater;
@@ -2053,12 +2053,12 @@
       this.throwingRows = 0;
       this.sidePipeContact = false;
       this.verticalPipeContact = false;
-      this.big = form !== "small";
-      this.fiery = form === "fire";
-      this.uploadedFieryPalette = this.fiery;
+      this.big = big;
+      this.status = form;
+      this.uploadedFieryPalette = this.isFiery;
     }
     get form() {
-      return this.fiery ? "fire" : this.big && !this.isInjuryRecovering ? "big" : "small";
+      return this.status;
     }
     get facingLeft() {
       return (this.facingDirection & Right_Dir) === 0;
@@ -2088,7 +2088,10 @@
       return this.big;
     }
     get isFiery() {
-      return this.fiery;
+      return this.status === "fire";
+    }
+    get hasPowerUp() {
+      return this.status !== "small";
     }
     get usesFieryPalette() {
       return this.uploadedFieryPalette;
@@ -2148,8 +2151,9 @@
       if (this.starTimer > 0) this.starTimer--;
       if (this.injuryTimer > 0) this.injuryTimer--;
     }
-    tickFrameWithoutMovement() {
+    tickFrameWithoutMovement(castleVictory = false) {
       this.frame++;
+      if (castleVictory && this.injuryControl !== 0) this.injuryControl--;
       if (!this.isFrozen) this.tickWalkAndSideTimers();
     }
     updatePoseWithoutMovement(directions = 0) {
@@ -2191,7 +2195,7 @@
       if (!this.isSpriteVisible) return;
       const timer = this.fireballThrowingTimer;
       this.fireballThrowingTimer = 0;
-      if (!this.fiery || this.isFrozen || this.state === PlayerState.Climbing || timer === 0 || this.walkTimer >= timer) return;
+      if (!this.isFiery || this.isFrozen || this.state === PlayerState.Climbing || timer === 0 || this.walkTimer >= timer) return;
       this.fireballThrowingTimer = this.walkTimer;
       this.throwingRows = this.xSpeed !== 0 || (buttons & HORIZONTAL_BUTTONS) !== 0 ? 3 : 4;
     }
@@ -2208,7 +2212,7 @@
       return this.growthTimer !== 0 || this.fireTimer !== 0 || this.injuryControl !== 0;
     }
     get timersRunOnNextTick() {
-      return this.deathTimer === 1 || !this.isFrozen;
+      return this.deathTimer === 1 || this.injuryControl === 1 || !this.isFrozen;
     }
     get deathHoldActive() {
       return this.deathTimer !== void 0 && this.deathTimer > 1;
@@ -2272,16 +2276,17 @@
       this.squareOneCue = cue;
     }
     growFromMushroom() {
-      if (this.big || this.isFrozen) return;
+      if (this.hasPowerUp || this.isFrozen) return;
+      this.status = "big";
       this.growthTimer = 255;
       this.groundForPowerUp();
     }
     applyGrowthPowerUp() {
-      if (this.isFrozen || this.fiery) return;
-      if (!this.big) {
+      if (this.isFrozen || this.isFiery) return;
+      if (!this.hasPowerUp) {
         this.growFromMushroom();
       } else {
-        this.fiery = true;
+        this.status = "fire";
         this.requestPlayerPalette(true);
         this.fireTimer = 255;
         this.groundForPowerUp();
@@ -2414,11 +2419,11 @@
     }
     takeEnemyHit() {
       if (!this.canTakeEnemyHit) return;
-      if (!this.big) {
+      if (!this.hasPowerUp) {
         this.dieFromEnemy();
         return;
       }
-      this.fiery = false;
+      this.status = "small";
       this.requestPlayerPalette(false);
       this.state = PlayerState.Jumping;
       this.injuryControl = 255;
@@ -2430,7 +2435,8 @@
       this.startDeath();
     }
     dieFromTimeUp() {
-      this.big = this.fiery = false;
+      this.big = false;
+      this.status = "small";
       this.growthFrame = void 0;
       this.growthTimer = this.fireTimer = 0;
       this.startDeath();
@@ -2442,7 +2448,7 @@
       this.state = PlayerState.Jumping;
       this.deathTimer = 255;
     }
-    step(blocks, buttons = 0, scrollView, blockObjects, pipeMotion, disableBackgroundCollision = false, deferWalkAdvance = false) {
+    step(blocks, buttons = 0, scrollView, blockObjects, pipeMotion, disableBackgroundCollision = false, deferWalkAdvance = false, castleVictoryWalk = false) {
       this.frame++;
       this.growthResetDraw = false;
       this.shrinkPose = void 0;
@@ -2473,15 +2479,16 @@
         return;
       }
       let holdSizeMovement = false;
-      if (this.injuryControl !== 0) {
+      if (castleVictoryWalk && this.injuryControl !== 0) {
+        if (--this.injuryControl === 0) this.tickFrameTimers();
+      } else if (this.injuryControl !== 0) {
         this.injuryControl--;
         if (this.injuryControl === 240) {
-          this.big = false;
-          this.controlCollisionBox = void 0;
-          this.shrinkFrame = this.walkFrame = 0;
+          this.beginSizeChange();
         }
-        holdSizeMovement = this.shrinkFrame !== void 0;
-        this.stepShrinkArtwork();
+        holdSizeMovement = this.shrinkFrame !== void 0 || this.growthFrame !== void 0;
+        if (this.big) this.stepGrowthArtwork();
+        else this.stepShrinkArtwork();
         if (this.injuryControl >= 240) {
           this.updatePose(0);
           return;
@@ -2571,22 +2578,33 @@
     stepGrowth() {
       this.growthTimer--;
       if (this.growthTimer === 248) {
-        this.big = true;
-        this.controlCollisionBox = void 0;
-        this.growthFrame = 0;
-        this.walkFrame = 0;
+        this.beginSizeChange();
         this.pose = "standing";
       }
-      if (this.growthFrame === void 0) {
+      if (this.growthFrame === void 0 && this.shrinkFrame === void 0) {
         this.updatePoseWithoutMovement();
-      } else if ((this.artworkPhase & 3) === 0) {
+      } else if (this.big) {
+        this.stepGrowthArtwork();
+      } else {
+        this.stepShrinkArtwork();
+      }
+      if (this.growthTimer === 196) this.growthTimer = 0;
+    }
+    beginSizeChange() {
+      this.big = !this.big;
+      this.controlCollisionBox = void 0;
+      this.walkFrame = 0;
+      this.growthFrame = this.big ? 0 : void 0;
+      this.shrinkFrame = this.big ? void 0 : 0;
+    }
+    stepGrowthArtwork() {
+      if (this.growthFrame !== void 0 && (this.artworkPhase & 3) === 0) {
         this.growthFrame++;
         if (this.growthFrame === GROWTH_POSES.length) {
           this.growthFrame = void 0;
           this.growthResetDraw = true;
         }
       }
-      if (this.growthTimer === 196) this.growthTimer = 0;
     }
     stepShrinkArtwork() {
       if (this.shrinkFrame === void 0 || !this.isSpriteVisible) return;
@@ -2770,7 +2788,7 @@
       } else if (this.underwater) {
         this.ySpeed = 1;
       } else {
-        const hit = blockObjects?.tryHit(column, row, metatile, this.big);
+        const hit = blockObjects?.tryHit(column, row, metatile, this.big, this.hasPowerUp);
         if (hit === "bumped") this.squareOneCue = Sfx_Bump;
         this.ySpeed = hit === "shattered" ? -2 : blockObjects !== void 0 && hit === void 0 ? 1 : 0;
       }
@@ -3331,7 +3349,21 @@
       drawTile(ctx2, botRightTile, x + 8, y + 8, palette, flipH, flipV, occluded);
     }
   }
-  function renderSmallMario(ctx2, x, y, palettes, pose, flipH = false, paletteIndex = 0, occluded) {
+  function renderSmallMario(ctx2, x, y, palettes, pose, flipH = false, paletteIndex = 0, occluded, throwingRows = 0) {
+    if (throwingRows !== 0) {
+      renderPlayerRows(
+        ctx2,
+        x,
+        y - SMALL_PLAYER_SPRITE_Y_OFFSET,
+        palettes.sprite[paletteIndex],
+        [252, 252, 252, 252, ...MarioPoses[pose]],
+        flipH,
+        throwingRows,
+        pose === "standing" ? 1 : 0,
+        occluded
+      );
+      return;
+    }
     renderPlayerRows(ctx2, x, y, palettes.sprite[paletteIndex], MarioPoses[pose], flipH, 0, pose === "standing" ? 1 : 0, occluded);
   }
   function renderBigMario(ctx2, x, y, palettes, pose, flipH, paletteIndex = 0, throwingRows = 0, occluded) {
@@ -4181,7 +4213,7 @@
             occluded
           );
         } else {
-          renderSmallMario(ctx2, spriteX, spriteY, playerPalettes, player.pose, player.spriteFlipH, playerPalette, occluded);
+          renderSmallMario(ctx2, spriteX, spriteY, playerPalettes, player.pose, player.spriteFlipH, playerPalette, occluded, player.throwingRows);
         }
       }
     }
@@ -8927,7 +8959,7 @@
             if (record?.kind === "entrance") {
               if (record.world === this.worldNumber) this.currentEntrance = record;
             } else if (record?.kind === "enemy" && record.id === PowerUpObject && (!record.hardOnly || this.secondaryHardMode)) {
-              this.spawnStreamPowerUp?.(record.x, record.y, areaPlayer?.isBig ?? false);
+              this.spawnStreamPowerUp?.(record.x, record.y, areaPlayer?.hasPowerUp ?? false);
             }
           }
           continue;
@@ -9538,7 +9570,7 @@
             const position = tip instanceof Jumpspring || tip instanceof Vine ? { x: tip.x, y: tip.y, live: true } : firework ?? (typeof tip === "object" && "x" in tip && "y" in tip ? tip : flag?.x !== void 0 ? { x: flag.x, y: flag.y ?? 144, live: true } : this.retiredEnemyMotion[ORDINARY_ENEMY_SLOTS]);
             const koopa = tip instanceof NormalEnemy ? tip.retainedSlotKoopa : void 0;
             if (koopa) this.slots[ORDINARY_ENEMY_SLOTS] = void 0;
-            this.rearmStreamPowerUp?.(areaPlayer?.isBig ?? false, position, koopa);
+            this.rearmStreamPowerUp?.(areaPlayer?.hasPowerUp ?? false, position, koopa);
             this.queueSquareTwoCue?.(Sfx_GrowPowerUp);
             return;
           }
@@ -11440,7 +11472,7 @@
     resetBrickCoinTimerFlag() {
       this.brickCoinTimerStarted = false;
     }
-    tryHit(column, row, metatile, big = false) {
+    tryHit(column, row, metatile, big = false, powered = big) {
       if (this.cooldown !== 0 || this.active !== void 0) return;
       const slot = this.nextSlot;
       this.nextSlot ^= 1;
@@ -11500,7 +11532,7 @@
         this.spawnVine?.(x, y);
         this.queueSquareTwoCue(Sfx_GrowVine);
       } else if (starBlock || growthBlock || extraLifeBlock) {
-        this.powerUp.spawn(x, y, starBlock ? "star" : extraLifeBlock ? "extraLife" : big ? "flower" : "mushroom");
+        this.powerUp.spawn(x, y, starBlock ? "star" : extraLifeBlock ? "extraLife" : powered ? "flower" : "mushroom");
         this.queueSquareTwoCue(Sfx_GrowPowerUp);
       }
       return this._hitThisStep = "bumped";
@@ -12034,6 +12066,7 @@
       levelNumber = Level1,
       primaryHardMode = false,
       form = "small",
+      big,
       arrival,
       previousTime,
       timerReloadRequested = true,
@@ -12150,7 +12183,8 @@
         entryY,
         form,
         area.areaType === AreaType.Water,
-        (fiery) => this.vramBuffer1.addPlayerPaletteWrite(fiery)
+        (fiery) => this.vramBuffer1.addPlayerPaletteWrite(fiery),
+        big
       );
       this.parser = createAreaColumnParser(area.objectData, area.header, area.areaType, worldNumber, startPage, {
         areaNumber,
@@ -12248,15 +12282,15 @@
             return { x: this.flagpole.x - 8, y: this.flagpole.flagY, motion: powerUp.displacedMotion ?? {} };
           }
         },
-        spawnStreamPowerUp: (x, y, big) => {
-          this.blockObjects.powerUp.spawnFromStream(x, y, big);
+        spawnStreamPowerUp: (x, y, big2) => {
+          this.blockObjects.powerUp.spawnFromStream(x, y, big2);
           this.blockObjects.queueSquareTwoCue(Sfx_GrowPowerUp);
         },
         secondFireballY: () => this.fireballs.secondSlotY,
-        rearmStreamPowerUp: (big, position, koopa) => {
+        rearmStreamPowerUp: (big2, position, koopa) => {
           const flag = this.flagpoleOwnsSlot ? this.flagpole : void 0;
           const powerUp = this.blockObjects.powerUp;
-          powerUp.rearmFromOrdinarySlot(big, flag ? { x: flag.x - 8, y: flag.flagY } : position, koopa);
+          powerUp.rearmFromOrdinarySlot(big2, flag ? { x: flag.x - 8, y: flag.flagY } : position, koopa);
           if (this.enemies.castleFlagSlot === 5) this.fireworksPattern = powerUp.state ?? this.fireworksPattern;
         },
         dispatchOrdinaryPowerUp: (phase, scrollX, oamOffset, contact, stompTimer, revivalTimer, playerControl, koopa) => {
@@ -12984,7 +13018,7 @@
       const walking = this.castleEndTask === "victoryWalk";
       this.entranceSpriteUploadPending = "victory";
       this.axeContactFrame = false;
-      if (!walking) this.player.tickFrameWithoutMovement();
+      if (!walking) this.player.tickFrameWithoutMovement(true);
       let eventMusic;
       if (this.castleEndTask === "bridgeCollapse") {
         const result = this.enemies.stepBridgeCollapse(this.scrollX, this.player, nmiFrame, this.enemySpriteOffsets);
@@ -13021,7 +13055,7 @@
       this.player.step(this.parser.blockBuffer, buttons, (displacement) => {
         playerScroll = this.scrollFromPlayer(displacement);
         return { minX: this.scrollX, maxX: this.scrollX + 239 };
-      }, this.blockObjects);
+      }, this.blockObjects, void 0, false, false, true);
       const touchedAxe = this.tryHandleAxeContact();
       let forcedScroll = 0;
       if (this.scrollX >> 8 !== destination) {
@@ -14011,6 +14045,7 @@
           levelNumber: request.levelNumber,
           primaryHardMode: newGame ? this.worldSelectUnlocked : this.attempt.primaryHardMode,
           form: newGame ? "small" : this.attempt.player.form,
+          big: newGame ? false : this.attempt.player.isBig,
           previousTime: newGame ? void 0 : this.attempt.timerDigits,
           timerReloadRequested: !fromEntrance || this.attempt.timerReloadPending,
           runStandingEntrance: true,
