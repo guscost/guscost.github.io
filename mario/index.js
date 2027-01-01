@@ -13838,7 +13838,19 @@
   var touchAbEl = document.getElementById("touch-ab");
   var touchBEl = document.getElementById("touch-b");
   var touchAEl = document.getElementById("touch-a");
-  touchControlsEl?.addEventListener("contextmenu", (event) => event.preventDefault());
+  var stageEl = document.querySelector(".stage");
+  for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+    document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+  }
+  stageEl?.addEventListener("selectstart", (event) => event.preventDefault());
+  stageEl?.addEventListener("dragstart", (event) => event.preventDefault());
+  gameContainer?.addEventListener("contextmenu", (event) => event.preventDefault());
+  if (touchControlsEl) {
+    touchControlsEl.addEventListener("contextmenu", (event) => event.preventDefault());
+    for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
+      touchControlsEl.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+    }
+  }
   var scriptSrc = document.currentScript?.src;
   var defaultRomUrl = new URL("smb.nes", scriptSrc || window.location.href).href;
   var started = false;

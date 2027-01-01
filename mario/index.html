@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Super Mario Bros.</title>
   <meta name="description" content="Super Mario Bros. implemented in TypeScript.">
   <meta property="og:type" content="website">
@@ -47,6 +47,11 @@
       display: none !important;
     }
 
+    html, body {
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+
     body {
       position: relative;
       margin: 0;
@@ -55,6 +60,8 @@
       color: var(--text);
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
     }
 
     .github-link {
@@ -102,6 +109,18 @@
       flex-direction: column;
       justify-content: center;
       gap: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .stage canvas,
+    .stage svg,
+    .github-link,
+    .github-link svg {
+      -webkit-user-drag: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     .app-header {
@@ -123,7 +142,7 @@
     .viewport-section {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 12px;
     }
 
     #game-container {
@@ -135,6 +154,8 @@
       border-radius: var(--radius-sm);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
       transition: border-color 140ms ease;
+      touch-action: none;
+      -webkit-touch-callout: none;
     }
 
     #game-container.drag-over {
@@ -210,10 +231,18 @@
       display: none;
       flex-direction: column;
       gap: 10px;
+      margin-top: 4px;
       padding: 16px 18px 14px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .touch-controls * {
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
@@ -228,6 +257,7 @@
     }
 
     .dpad {
+      position: relative;
       width: 126px;
       height: 126px;
       display: grid;
@@ -236,6 +266,12 @@
       flex-shrink: 0;
       filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
       cursor: pointer;
+    }
+
+    .dpad::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
     }
 
     .dpad-arm,
@@ -311,7 +347,8 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 8px 2px;
+      padding: 16px 10px;
+      margin: -8px -8px;
       flex-shrink: 0;
     }
 
@@ -387,6 +424,7 @@
     /* Hardware & Playback Parameters Panel */
     .config-panel {
       width: 100%;
+      margin-top: 8px;
       padding: 18px;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -394,6 +432,15 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .config-panel input[type="number"],
+    .config-panel input[type="text"],
+    .register-strip {
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     .config-header {
@@ -588,15 +635,8 @@
     }
 
     @media (max-width: 768px), (hover: none) and (pointer: coarse) {
-      .app {
-        padding: 20px 0 48px;
-        gap: 20px;
-      }
-
       .stage {
-        min-height: 0;
-        padding: 0;
-        justify-content: flex-start;
+        padding: 16px 0;
       }
 
       .touch-controls {
@@ -632,11 +672,11 @@
     @media (max-width: 560px) {
       .app {
         width: min(100% - 24px, 514px);
-        padding: 14px 0 36px;
-        gap: 16px;
+        padding: 0 0 36px;
       }
 
       .stage {
+        padding: 14px 0;
         gap: 12px;
       }
 
@@ -698,37 +738,37 @@
         </p>
         <p id="status-message" class="status" aria-live="polite"></p>
       </section>
+
+      <section id="touch-controls" class="touch-controls" aria-label="Touch controls">
+        <div class="touch-main">
+          <div id="touch-dpad" class="dpad" role="group" aria-label="Directional pad">
+            <div class="dpad-arm dpad-up" data-dpad="up" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 2.5 10 8H2z"></path></svg>
+            </div>
+            <div class="dpad-arm dpad-left" data-dpad="left" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="currentColor"><path d="M2.5 6 8 2v8z"></path></svg>
+            </div>
+            <div class="dpad-center" aria-hidden="true"></div>
+            <div class="dpad-arm dpad-right" data-dpad="right" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="currentColor"><path d="M9.5 6 4 2v8z"></path></svg>
+            </div>
+            <div class="dpad-arm dpad-down" data-dpad="down" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 9.5 2 4h8z"></path></svg>
+            </div>
+          </div>
+
+          <div id="touch-ab" class="ab-cluster" role="group" aria-label="Action buttons">
+            <button id="touch-b" class="ab-btn ab-b" type="button" data-touch-button="b" aria-label="B — Run or Fireball">B</button>
+            <button id="touch-a" class="ab-btn ab-a" type="button" data-touch-button="a" aria-label="A — Jump">A</button>
+          </div>
+        </div>
+
+        <div class="touch-meta" role="group" aria-label="System buttons">
+          <button class="meta-btn" type="button" data-touch-button="select">Select</button>
+          <button class="meta-btn" type="button" data-touch-button="start">Start</button>
+        </div>
+      </section>
     </div>
-
-    <section id="touch-controls" class="touch-controls" aria-label="Touch controls">
-      <div class="touch-main">
-        <div id="touch-dpad" class="dpad" role="group" aria-label="Directional pad">
-          <div class="dpad-arm dpad-up" data-dpad="up" aria-hidden="true">
-            <svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 2.5 10 8H2z"></path></svg>
-          </div>
-          <div class="dpad-arm dpad-left" data-dpad="left" aria-hidden="true">
-            <svg viewBox="0 0 12 12" fill="currentColor"><path d="M2.5 6 8 2v8z"></path></svg>
-          </div>
-          <div class="dpad-center" aria-hidden="true"></div>
-          <div class="dpad-arm dpad-right" data-dpad="right" aria-hidden="true">
-            <svg viewBox="0 0 12 12" fill="currentColor"><path d="M9.5 6 4 2v8z"></path></svg>
-          </div>
-          <div class="dpad-arm dpad-down" data-dpad="down" aria-hidden="true">
-            <svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 9.5 2 4h8z"></path></svg>
-          </div>
-        </div>
-
-        <div id="touch-ab" class="ab-cluster" role="group" aria-label="Action buttons">
-          <button id="touch-b" class="ab-btn ab-b" type="button" data-touch-button="b" aria-label="B — Run or Fireball">B</button>
-          <button id="touch-a" class="ab-btn ab-a" type="button" data-touch-button="a" aria-label="A — Jump">A</button>
-        </div>
-      </div>
-
-      <div class="touch-meta" role="group" aria-label="System buttons">
-        <button class="meta-btn" type="button" data-touch-button="select">Select</button>
-        <button class="meta-btn" type="button" data-touch-button="start">Start</button>
-      </div>
-    </section>
 
     <section id="config-panel" class="config-panel" aria-label="Hardware and playback parameters">
       <div class="config-header">
