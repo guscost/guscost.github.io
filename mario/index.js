@@ -3914,7 +3914,9 @@
     playerGrounded: 3093,
     playerAirborne: 2909,
     hitShattered: 2076,
+    hitShatteredWithCoin: 2926,
     hitBumped: 895,
+    coinCollected: 820,
     fireballNonFiery: 100,
     fireballBase: 307,
     fireballSpawn: 138,
@@ -4045,7 +4047,8 @@
         parser: 0
       };
     }
-    const playerControl = (input.isCrouching && !input.scrolledThisStep ? params.playerCrouchNoScroll : !input.scrolledThisStep && (input.scrollLocked || input.playerXSpeed === 0) ? params.playerNoScrollLockedOrStill : input.playerState === 0 ? params.playerGrounded : params.playerAirborne) + (input.hitThisStep === "shattered" ? params.hitShattered : input.hitThisStep === "bumped" ? params.hitBumped : 0);
+    const hitCost = input.hitThisStep === "shattered" ? input.shatteredWithCoinAbove ? params.hitShatteredWithCoin : params.hitShattered : input.hitThisStep === "bumped" ? params.hitBumped : 0;
+    const playerControl = (input.isCrouching && !input.scrolledThisStep ? params.playerCrouchNoScroll : !input.scrolledThisStep && (input.scrollLocked || input.playerXSpeed === 0) ? params.playerNoScrollLockedOrStill : input.playerState === 0 ? params.playerGrounded : params.playerAirborne) + hitCost + (input.collectedCoins ?? 0) * params.coinCollected;
     const f = input.fireball;
     const fireball = f.nonFiery ? params.fireballNonFiery : params.fireballBase + f.spawned * params.fireballSpawn + f.explosionActive * params.fireballExplosionActive + f.explosionDone * params.fireballExplosionDone + f.active * params.fireballActive + f.bounced * params.fireballBounced + f.erased * params.fireballErased + f.spawnedActive * params.fireballSpawnedExtra + f.hit * params.fireballHitExtra + f.hitCheckFallback * params.fireballHitCheckFallback + f.hitCheckRuns * params.fireballHitCheckBase + f.hitCheckPlatform * params.fireballHitCheckPlatform + f.hitCheckFlattened * params.fireballHitCheckFlattened + f.hitCheckMasked * params.fireballHitCheckMasked + f.hitCheckLeft * params.fireballHitCheckLeft + f.hitCheckRight * params.fireballHitCheckRight + f.hitCheckOverlap * params.fireballHitCheckOverlap + input.airBubbleSlots * params.airBubble;
     const e = input.enemy;
@@ -9340,6 +9343,8 @@
       this._coins = 0;
       this._score = 0;
       this._wroteBlockTileThisStep = false;
+      this._shatteredWithCoinAbove = false;
+      this._collectedCoinsThisStep = 0;
       this._steppedActiveBlock = false;
       this._steppedShatteredCount = 0;
       this.miscObjects = new MiscObjects(estimateParams, this.blockSlotX);
@@ -9362,6 +9367,12 @@
     }
     get hitThisStep() {
       return this._hitThisStep;
+    }
+    get shatteredWithCoinAbove() {
+      return this._shatteredWithCoinAbove;
+    }
+    get collectedCoinsThisStep() {
+      return this._collectedCoinsThisStep;
     }
     get steppedActiveBlock() {
       return this._steppedActiveBlock;
@@ -9414,7 +9425,8 @@
       const x = column * 16;
       const y = row * 16 + 32;
       this.blockSlotX[slot] = x;
-      if (row > 0 && this.blocks.getMetatile(column, row - 1) === 194 && this.tryCollectCoin(column, row - 1)) {
+      const collectedCoinAbove = row > 0 && this.blocks.getMetatile(column, row - 1) === 194 && this.tryCollectCoin(column, row - 1);
+      if (collectedCoinAbove) {
         this.miscObjects.spawnCoin(x, y);
       }
       if (coinBrick && !this.brickCoinTimerStarted) {
@@ -9437,6 +9449,10 @@
         this.noiseCue = Sfx_BrickShatter;
         this._score += 50;
         this.vramBuffer1?.addScoreAndCoinWrite();
+        if (collectedCoinAbove) {
+          this._shatteredWithCoinAbove = true;
+          this._collectedCoinsThisStep--;
+        }
         return this._hitThisStep = "shattered";
       }
       this.shatteredBricks[slot] = void 0;
@@ -9457,6 +9473,7 @@
       if (!isCoinMetatile(this.blocks.getMetatile(column, row))) return false;
       this.clearMetatile(column, row);
       this.awardCoin();
+      this._collectedCoinsThisStep++;
       return true;
     }
     clearMetatile(column, row) {
@@ -9510,6 +9527,8 @@
     tickTimers(frozen, sharedIntervalTick) {
       this._wroteBlockTileThisStep = false;
       this._hitThisStep = void 0;
+      this._shatteredWithCoinAbove = false;
+      this._collectedCoinsThisStep = 0;
       if (frozen) return false;
       if (this.cooldown > 0) this.cooldown--;
       if (sharedIntervalTick === void 0) {
@@ -9831,7 +9850,13 @@
           const result = this.enemies?.checkFireballHit?.(sprite.x, sprite.y, scrollX, player.x);
           if (result !== void 0) {
             hit = result.hit;
-            Object.assign(counts, result.counts);
+            counts.hitCheckRuns += result.counts.hitCheckRuns;
+            counts.hitCheckPlatform += result.counts.hitCheckPlatform;
+            counts.hitCheckFlattened += result.counts.hitCheckFlattened;
+            counts.hitCheckMasked += result.counts.hitCheckMasked;
+            counts.hitCheckLeft += result.counts.hitCheckLeft;
+            counts.hitCheckRight += result.counts.hitCheckRight;
+            counts.hitCheckOverlap += result.counts.hitCheckOverlap;
           } else if (this.enemies?.hitByFireball(sprite.x, sprite.y, scrollX, player.x)) {
             hit = true;
             counts.hitCheckFallback++;
@@ -10511,6 +10536,8 @@
         playerXSpeed: this.player.xSpeed,
         playerState: this.player.state,
         hitThisStep: this.blockObjects.hitThisStep,
+        shatteredWithCoinAbove: this.blockObjects.shatteredWithCoinAbove,
+        collectedCoins: this.blockObjects.collectedCoinsThisStep,
         throwingRows: this.player.throwingRows,
         fireball: this.fireballs.estimateCounts,
         airBubbleSlots: this.airBubbles ? 3 : 0,
