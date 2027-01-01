@@ -4389,6 +4389,20 @@
     }
     return samples;
   }
+  function getAudioContextConstructor() {
+    const g = globalThis;
+    return g.AudioContext ?? g.webkitAudioContext;
+  }
+  function configureMobileAudioSession() {
+    if (typeof navigator === "undefined") return;
+    const nav = navigator;
+    if (nav.audioSession && nav.audioSession.type !== "playback") {
+      try {
+        nav.audioSession.type = "playback";
+      } catch {
+      }
+    }
+  }
   var GameAudio = class {
     constructor(musicTracks, eventTracks) {
       this.musicTracks = musicTracks;
@@ -4417,15 +4431,34 @@
     get eventMusicActive() {
       return this.eventMusic !== void 0;
     }
+    get isRunning() {
+      return this.context?.state === "running";
+    }
     setPlaybackSpeed(speed) {
       if (!Number.isFinite(speed) || speed <= 0) return;
       if (speed === this.playbackSpeed) return;
       this.playbackSpeed = speed;
       if (this.nextAudioTick <= (this.context?.currentTime ?? 0)) this.nextAudioTick = 0;
     }
-    async activate() {
-      const context = this.context ??= new AudioContext();
-      if (context.state !== "running") await context.resume();
+    activate() {
+      configureMobileAudioSession();
+      const AudioContextCtor = getAudioContextConstructor();
+      if (!AudioContextCtor) return Promise.resolve();
+      const context = this.context ??= new AudioContextCtor();
+      if (context.state === "running") return Promise.resolve();
+      try {
+        const silent = context.createBuffer(1, 1, context.sampleRate || 22050);
+        const source = context.createBufferSource();
+        source.buffer = silent;
+        source.connect(context.destination);
+        source.start(0);
+      } catch {
+      }
+      if (typeof context.resume === "function") {
+        return context.resume().catch(() => {
+        });
+      }
+      return Promise.resolve();
     }
     transferAudioContextFrom(previous) {
       const context = previous.context;
@@ -4452,7 +4485,8 @@
       this.queuedPause = gamePaused;
       const pauseChanged = this.paused !== paused;
       const pauseAudio = paused || pauseChanged || this.resumeTicks > 0;
-      const context = this.context;
+      const context = this.context?.state === "running" ? this.context : void 0;
+      if (!context) this.nextAudioTick = 0;
       const now = context?.currentTime ?? 0;
       const frameSeconds = FRAME_SECONDS / this.playbackSpeed;
       const start = this.nextAudioTick > now ? this.nextAudioTick : now + frameSeconds;
@@ -4626,9 +4660,11 @@
     }
     renderSquareOneRemainder(context, start, playback) {
       const waveform = synthesizePulse(playback.program, context.sampleRate, 1, playback.controlWrites, this.pitchFactor);
-      const buffer = context.createBuffer(1, waveform.length, context.sampleRate);
+      const buffer = context.createBuffer(1, Math.max(1, waveform.length), context.sampleRate);
       buffer.getChannelData(0).set(waveform);
-      this.startVoice(context, start, this.squareOne, buffer, (start - playback.start) * this.playbackSpeed);
+      const offset = Math.max(0, (start - playback.start) * this.playbackSpeed);
+      if (offset >= buffer.duration) return;
+      this.startVoice(context, start, this.squareOne, buffer, offset);
     }
     playMusicNote(context, start, voice, note, channel, sweep, envelope) {
       if (!note || start < voice.effectUntil - 1e-9) return;
@@ -4647,14 +4683,17 @@
       let buffer = voice.buffers.get(key);
       if (!buffer) {
         const waveform = synthesize(cue, context.sampleRate);
-        buffer = context.createBuffer(1, waveform.length, context.sampleRate);
+        buffer = context.createBuffer(1, Math.max(1, waveform.length), context.sampleRate);
         buffer.getChannelData(0).set(waveform);
         voice.buffers.set(key, buffer);
       }
       this.startVoice(context, start, voice, buffer);
     }
     startVoice(context, start, voice, buffer, offset = 0) {
-      voice.source?.stop(start);
+      try {
+        voice.source?.stop(start);
+      } catch {
+      }
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = this.playbackSpeed;
@@ -13838,7 +13877,42 @@
   var touchAbEl = document.getElementById("touch-ab");
   var touchBEl = document.getElementById("touch-b");
   var touchAEl = document.getElementById("touch-a");
+  var hapticTriggerEl = document.getElementById("haptic-trigger");
   var stageEl = document.querySelector(".stage");
+  var supportsVibration = typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+  var lastHapticTime = 0;
+  var pendingTouchStartHaptic = false;
+  function triggerHaptic(durationMs = 10) {
+    const now = performance.now();
+    if (now - lastHapticTime < 24) return;
+    lastHapticTime = now;
+    if (supportsVibration) {
+      try {
+        navigator.vibrate(durationMs);
+      } catch {
+      }
+      return;
+    }
+    hapticTriggerEl?.click();
+  }
+  var activeAudio = new GameAudio();
+  function unlockAudioOnGesture(event) {
+    if (!event.isTrusted) return;
+    if (!activeAudio.isRunning) {
+      void activeAudio.activate().catch(() => {
+      });
+    }
+  }
+  for (const type of ["touchstart", "touchend", "pointerdown", "mousedown", "click", "keydown"]) {
+    window.addEventListener(type, unlockAudioOnGesture, { capture: true, passive: true });
+  }
+  document.addEventListener("click", (event) => {
+    if (!event.isTrusted || !(event.target instanceof Element)) return;
+    const button = event.target.closest("button");
+    if (button && !button.disabled && !touchControlsEl?.contains(button)) {
+      triggerHaptic(10);
+    }
+  });
   for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
     document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
   }
@@ -13847,9 +13921,14 @@
   gameContainer?.addEventListener("contextmenu", (event) => event.preventDefault());
   if (touchControlsEl) {
     touchControlsEl.addEventListener("contextmenu", (event) => event.preventDefault());
-    for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
-      touchControlsEl.addEventListener(type, (event) => event.preventDefault(), { passive: false });
-    }
+    touchControlsEl.addEventListener("touchstart", (event) => {
+      event.preventDefault();
+      if (pendingTouchStartHaptic) {
+        pendingTouchStartHaptic = false;
+        triggerHaptic(10);
+      }
+    }, { passive: false });
+    touchControlsEl.addEventListener("touchmove", (event) => event.preventDefault(), { passive: false });
   }
   var scriptSrc = document.currentScript?.src;
   var defaultRomUrl = new URL("smb.nes", scriptSrc || window.location.href).href;
@@ -13864,6 +13943,8 @@
     const renderer = new FrameRenderer(titleArea, game);
     game.screen = "title";
     let gameAudio = new GameAudio(areaMusicTracks, eventMusicTracks);
+    gameAudio.transferAudioContextFrom(activeAudio);
+    activeAudio = gameAudio;
     if (activateAudio) void gameAudio.activate().catch(() => {
     });
     const inputHistory = new InputHistory();
@@ -13958,6 +14039,7 @@
       nextAudio.transferAudioContextFrom(gameAudio);
       game = nextGame;
       gameAudio = nextAudio;
+      activeAudio = gameAudio;
       inputHistory.clear(true, bootOptions);
       syncRendererState();
     }
@@ -14012,6 +14094,7 @@
         replayed.audio.transferAudioContextFrom(gameAudio);
         game = replayed.game;
         gameAudio = replayed.audio;
+        activeAudio = gameAudio;
         inputHistory.restore(saved.entries, saved.powerOnBoot === true, saved.bootOptions);
         syncRendererState();
         elapsed = 0;
@@ -14120,10 +14203,19 @@
       const rect = el.getBoundingClientRect();
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }
-    function syncTouchState() {
+    function syncTouchState(deferTouchHaptic = false) {
       let nextMask = 0;
       for (const entry of activeTouchPointers.values()) nextMask |= entry.mask;
+      const prevMask = touchButtons;
       touchButtons = nextMask;
+      const newlyPressed = nextMask & ~prevMask;
+      if (newlyPressed !== 0) {
+        if (deferTouchHaptic && !supportsVibration) {
+          pendingTouchStartHaptic = true;
+        } else {
+          triggerHaptic(prevMask === 0 ? 10 : 8);
+        }
+      }
       for (const { el, bit } of dpadIndicators) {
         el?.classList.toggle("active", (nextMask & bit) !== 0);
       }
@@ -14138,16 +14230,16 @@
       if (activeTouchPointers.delete(pointerId)) syncTouchState();
     }
     function activateAudioFromGesture(isTrusted) {
-      if (isTrusted) {
+      if (isTrusted && !gameAudio.isRunning) {
         void gameAudio.activate().catch((error) => console.error("Could not activate game audio", error));
       }
     }
     if (touchDpadEl) {
-      const updateDpad = (event) => {
+      const updateDpad = (event, isInitial = false) => {
         const center = elementCenter(touchDpadEl);
         const mask = resolveDpadTouch(event.clientX - center.x, event.clientY - center.y);
         activeTouchPointers.set(event.pointerId, { zone: "dpad", mask });
-        syncTouchState();
+        syncTouchState(isInitial && event.pointerType === "touch");
       };
       touchDpadEl.addEventListener("pointerdown", (event) => {
         event.preventDefault();
@@ -14156,7 +14248,7 @@
           touchDpadEl.setPointerCapture(event.pointerId);
         } catch {
         }
-        updateDpad(event);
+        updateDpad(event, true);
       });
       touchDpadEl.addEventListener("pointermove", (event) => {
         if (activeTouchPointers.get(event.pointerId)?.zone === "dpad") updateDpad(event);
@@ -14166,14 +14258,14 @@
       }
     }
     if (touchAbEl && touchBEl && touchAEl) {
-      const updateAb = (event) => {
+      const updateAb = (event, isInitial = false) => {
         const mask = resolveActionClusterTouch(
           { x: event.clientX, y: event.clientY },
           elementCenter(touchBEl),
           elementCenter(touchAEl)
         );
         activeTouchPointers.set(event.pointerId, { zone: "ab", mask });
-        syncTouchState();
+        syncTouchState(isInitial && event.pointerType === "touch");
       };
       touchAbEl.addEventListener("pointerdown", (event) => {
         event.preventDefault();
@@ -14182,7 +14274,7 @@
           touchAbEl.setPointerCapture(event.pointerId);
         } catch {
         }
-        updateAb(event);
+        updateAb(event, true);
       });
       touchAbEl.addEventListener("pointermove", (event) => {
         if (activeTouchPointers.get(event.pointerId)?.zone === "ab") updateAb(event);
@@ -14202,7 +14294,7 @@
         } catch {
         }
         activeTouchPointers.set(event.pointerId, { zone: "meta", mask: bit });
-        syncTouchState();
+        syncTouchState(event.pointerType === "touch");
       });
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
         btn.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));

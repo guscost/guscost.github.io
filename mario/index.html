@@ -47,6 +47,18 @@
       display: none !important;
     }
 
+    .haptic-shim {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: -1;
+    }
+
     html, body {
       overscroll-behavior: none;
       touch-action: manipulation;
@@ -703,6 +715,10 @@
   </style>
 </head>
 <body>
+  <label id="haptic-trigger" class="haptic-shim" for="haptic-switch" aria-hidden="true">
+    <input id="haptic-switch" type="checkbox" switch tabindex="-1">
+  </label>
+
   <a
     class="github-link"
     href="https://github.com/guscost/mario"
