@@ -402,6 +402,11 @@
       transform: translateY(calc(var(--y-shift) + 1.5px)) scale(0.96);
     }
 
+    .ab-btn:focus:not(:focus-visible),
+    .meta-btn:focus:not(:focus-visible) {
+      outline: none;
+    }
+
     .touch-meta {
       display: flex;
       align-items: center;
@@ -715,8 +720,8 @@
   </style>
 </head>
 <body>
-  <label id="haptic-trigger" class="haptic-shim" for="haptic-switch" aria-hidden="true">
-    <input id="haptic-switch" type="checkbox" switch tabindex="-1">
+  <label id="haptic-trigger" class="haptic-shim" aria-hidden="true">
+    <input type="checkbox" switch tabindex="-1">
   </label>
 
   <a
