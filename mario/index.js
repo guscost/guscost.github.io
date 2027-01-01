@@ -1104,12 +1104,58 @@
     ["Numpad0", Start_Button],
     ["NumpadDecimal", Select_Button]
   ]);
+  var TOUCH_BUTTONS = /* @__PURE__ */ new Map([
+    ["up", Up_Dir],
+    ["down", Down_Dir],
+    ["left", Left_Dir],
+    ["right", Right_Dir],
+    ["a", A_Button],
+    ["b", B_Button],
+    ["start", Start_Button],
+    ["select", Select_Button]
+  ]);
   function mapKeyCodeToJoypad(code) {
     const p2Button = NUMPAD_BUTTONS.get(code);
     if (p2Button !== void 0) return { player: 2, button: p2Button };
     const p1Button = KEY_BUTTONS.get(code);
     if (p1Button !== void 0) return { player: 1, button: p1Button };
     return void 0;
+  }
+  function mapTouchButtonName(name) {
+    if (!name) return void 0;
+    return TOUCH_BUTTONS.get(name);
+  }
+  function resolveDpadTouch(dx, dy, deadzoneRadius = 10) {
+    const dist = Math.hypot(dx, dy);
+    if (dist < deadzoneRadius) return 0;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    const diagonalRatio = 0.58;
+    const diagonalMinDist = deadzoneRadius * 2;
+    let mask = 0;
+    if (ax >= ay) {
+      mask |= dx < 0 ? Left_Dir : Right_Dir;
+      if (dist >= diagonalMinDist && ay > ax * diagonalRatio) {
+        mask |= dy < 0 ? Up_Dir : Down_Dir;
+      }
+    } else {
+      mask |= dy < 0 ? Up_Dir : Down_Dir;
+      if (dist >= diagonalMinDist && ax > ay * diagonalRatio) {
+        mask |= dx < 0 ? Left_Dir : Right_Dir;
+      }
+    }
+    return mask;
+  }
+  function resolveActionClusterTouch(point, bCenter, aCenter) {
+    const centerDist = Math.hypot(aCenter.x - bCenter.x, aCenter.y - bCenter.y);
+    if (centerDist <= 0) return 0;
+    const distB = Math.hypot(point.x - bCenter.x, point.y - bCenter.y);
+    const distA = Math.hypot(point.x - aCenter.x, point.y - aCenter.y);
+    if (Math.min(distB, distA) > centerDist * 1.25) return 0;
+    if (Math.abs(distB - distA) <= centerDist * 0.25 && Math.min(distB, distA) <= centerDist * 0.75) {
+      return B_Button | A_Button;
+    }
+    return distB <= distA ? B_Button : A_Button;
   }
   function isFormControlTarget(target) {
     if (!target || typeof target !== "object") return false;
@@ -13787,6 +13833,12 @@
   var paramApplyBoot = document.getElementById("param-apply-boot");
   var paramReplayMovie = document.getElementById("param-replay-movie");
   var paramResetDefaults = document.getElementById("param-reset-defaults");
+  var touchControlsEl = document.getElementById("touch-controls");
+  var touchDpadEl = document.getElementById("touch-dpad");
+  var touchAbEl = document.getElementById("touch-ab");
+  var touchBEl = document.getElementById("touch-b");
+  var touchAEl = document.getElementById("touch-a");
+  touchControlsEl?.addEventListener("contextmenu", (event) => event.preventDefault());
   var scriptSrc = document.currentScript?.src;
   var defaultRomUrl = new URL("smb.nes", scriptSrc || window.location.href).href;
   var started = false;
@@ -14041,6 +14093,109 @@
     });
     const pressedKeys = /* @__PURE__ */ new Map();
     const pressedKeys2 = /* @__PURE__ */ new Map();
+    const activeTouchPointers = /* @__PURE__ */ new Map();
+    let touchButtons = 0;
+    const dpadIndicators = [
+      { el: touchDpadEl?.querySelector('[data-dpad="up"]') ?? null, bit: Up_Dir },
+      { el: touchDpadEl?.querySelector('[data-dpad="down"]') ?? null, bit: Down_Dir },
+      { el: touchDpadEl?.querySelector('[data-dpad="left"]') ?? null, bit: Left_Dir },
+      { el: touchDpadEl?.querySelector('[data-dpad="right"]') ?? null, bit: Right_Dir }
+    ];
+    const metaButtons = Array.from(
+      touchControlsEl?.querySelectorAll(".meta-btn[data-touch-button]") ?? []
+    );
+    function elementCenter(el) {
+      const rect = el.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+    function syncTouchState() {
+      let nextMask = 0;
+      for (const entry of activeTouchPointers.values()) nextMask |= entry.mask;
+      touchButtons = nextMask;
+      for (const { el, bit } of dpadIndicators) {
+        el?.classList.toggle("active", (nextMask & bit) !== 0);
+      }
+      touchBEl?.classList.toggle("active", (nextMask & B_Button) !== 0);
+      touchAEl?.classList.toggle("active", (nextMask & A_Button) !== 0);
+      for (const btn of metaButtons) {
+        const bit = mapTouchButtonName(btn.dataset.touchButton) ?? 0;
+        btn.classList.toggle("active", bit !== 0 && (nextMask & bit) !== 0);
+      }
+    }
+    function releaseTouchPointer(pointerId) {
+      if (activeTouchPointers.delete(pointerId)) syncTouchState();
+    }
+    function activateAudioFromGesture(isTrusted) {
+      if (isTrusted) {
+        void gameAudio.activate().catch((error) => console.error("Could not activate game audio", error));
+      }
+    }
+    if (touchDpadEl) {
+      const updateDpad = (event) => {
+        const center = elementCenter(touchDpadEl);
+        const mask = resolveDpadTouch(event.clientX - center.x, event.clientY - center.y);
+        activeTouchPointers.set(event.pointerId, { zone: "dpad", mask });
+        syncTouchState();
+      };
+      touchDpadEl.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        activateAudioFromGesture(event.isTrusted);
+        try {
+          touchDpadEl.setPointerCapture(event.pointerId);
+        } catch {
+        }
+        updateDpad(event);
+      });
+      touchDpadEl.addEventListener("pointermove", (event) => {
+        if (activeTouchPointers.get(event.pointerId)?.zone === "dpad") updateDpad(event);
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        touchDpadEl.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));
+      }
+    }
+    if (touchAbEl && touchBEl && touchAEl) {
+      const updateAb = (event) => {
+        const mask = resolveActionClusterTouch(
+          { x: event.clientX, y: event.clientY },
+          elementCenter(touchBEl),
+          elementCenter(touchAEl)
+        );
+        activeTouchPointers.set(event.pointerId, { zone: "ab", mask });
+        syncTouchState();
+      };
+      touchAbEl.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        activateAudioFromGesture(event.isTrusted);
+        try {
+          touchAbEl.setPointerCapture(event.pointerId);
+        } catch {
+        }
+        updateAb(event);
+      });
+      touchAbEl.addEventListener("pointermove", (event) => {
+        if (activeTouchPointers.get(event.pointerId)?.zone === "ab") updateAb(event);
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        touchAbEl.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));
+      }
+    }
+    for (const btn of metaButtons) {
+      const bit = mapTouchButtonName(btn.dataset.touchButton);
+      if (bit === void 0) continue;
+      btn.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        activateAudioFromGesture(event.isTrusted);
+        try {
+          btn.setPointerCapture(event.pointerId);
+        } catch {
+        }
+        activeTouchPointers.set(event.pointerId, { zone: "meta", mask: bit });
+        syncTouchState();
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        btn.addEventListener(type, (event) => releaseTouchPointer(event.pointerId));
+      }
+    }
     window.addEventListener("keydown", (event) => {
       if (isFormControlTarget(event.target)) return;
       const mapped = mapKeyCodeToJoypad(event.code);
@@ -14049,7 +14204,7 @@
       if (!event.repeat) {
         ;
         (mapped.player === 2 ? pressedKeys2 : pressedKeys).set(event.code, mapped.button);
-        if (event.isTrusted) void gameAudio.activate().catch((error) => console.error("Could not activate game audio", error));
+        activateAudioFromGesture(event.isTrusted);
       }
     });
     window.addEventListener("keyup", (event) => {
@@ -14094,9 +14249,17 @@
         }
       }
     });
-    window.addEventListener("blur", () => {
+    function clearAllInputs() {
       pressedKeys.clear();
       pressedKeys2.clear();
+      if (activeTouchPointers.size > 0) {
+        activeTouchPointers.clear();
+        syncTouchState();
+      }
+    }
+    window.addEventListener("blur", clearAllInputs);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) clearAllInputs();
     });
     let previousFrameTime = performance.now();
     let elapsed = 0;
@@ -14105,7 +14268,7 @@
       const maxCatchUpFrames = Math.max(5, Math.ceil(5 * playerConfig.playbackSpeed));
       elapsed += Math.min(now - previousFrameTime, maxCatchUpFrames * effectiveFrameMs);
       previousFrameTime = now;
-      let buttons = 0;
+      let buttons = touchButtons;
       let buttons2 = 0;
       for (const button of pressedKeys.values()) buttons |= button;
       for (const button of pressedKeys2.values()) buttons2 |= button;
