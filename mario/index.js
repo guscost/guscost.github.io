@@ -2968,14 +2968,14 @@
   };
   var hammerFirstTiles = hammerTileTable.subarray(0, 4);
   var hammerSecondTiles = hammerTileTable.subarray(4, 8);
-  function drawTile(ctx2, tileIndex, screenX, screenY, palette, flipH, flipV = false, occluded, rows = 255) {
+  function drawTile(ctx, tileIndex, screenX, screenY, palette, flipH, flipV = false, occluded, rows = 255) {
     if (rows === 0) return;
     const tileBlank = ensureDecodedTileBlankFlags();
     if (tileBlank[tileIndex] !== 0) return;
     const chrPixels = ensureDecodedChrPixels();
     const tileBase = tileIndex << 6;
-    if ("framebuffer32" in ctx2) {
-      const fb32 = ctx2.framebuffer32;
+    if ("framebuffer32" in ctx) {
+      const fb32 = ctx.framebuffer32;
       if (screenX <= -8 || screenX >= 256 || screenY <= -8 || screenY >= 240) return;
       const c1 = NES_PALETTE_RGBA32[palette[1]];
       const c2 = NES_PALETTE_RGBA32[palette[2]];
@@ -3006,8 +3006,8 @@
         const colorIndex = chrPixels[rowSrc + (flipH ? 7 - px : px)];
         if (colorIndex === 0) continue;
         if (occluded?.(screenX + px, screenY + py)) continue;
-        ctx2.fillStyle = paletteColorToString(palette[colorIndex]);
-        ctx2.fillRect(screenX + px, screenY + py, 1, 1);
+        ctx.fillStyle = paletteColorToString(palette[colorIndex]);
+        ctx.fillRect(screenX + px, screenY + py, 1, 1);
       }
     }
   }
@@ -3026,8 +3026,8 @@
     }
     return tiles.map(({ tile, x: x2, y: y2 }, index) => ({ tile, x: x2 & 255, y: y2 & 255, oamOffset: oamOffset + 4 * index }));
   }
-  function renderFlagpoleTile(ctx2, { tile, x, y }, palettes, rows) {
-    drawAdmittedTile(ctx2, tile, x, y, palettes.sprite[1], rows);
+  function renderFlagpoleTile(ctx, { tile, x, y }, palettes, rows) {
+    drawAdmittedTile(ctx, tile, x, y, palettes.sprite[1], rows);
   }
   function composeCastleFlagTiles({ x, y, oamOffset }) {
     return Array.from({ length: 4 }, (_, index) => ({
@@ -3037,26 +3037,26 @@
       oamOffset: oamOffset + 4 * index
     }));
   }
-  function renderCastleFlagTile(ctx2, { tile, x, y }, palettes, occluded, rows) {
-    drawAdmittedTile(ctx2, tile, x, y, palettes.sprite[2], rows, false, false, occluded);
+  function renderCastleFlagTile(ctx, { tile, x, y }, palettes, occluded, rows) {
+    drawAdmittedTile(ctx, tile, x, y, palettes.sprite[2], rows, false, false, occluded);
   }
-  function renderBrickChunk(ctx2, x, y, palettes, flipH, flipV, endOfLevel, rows) {
-    drawTile(ctx2, endOfLevel ? 117 : 132, x, y, palettes.sprite[endOfLevel ? 2 : 3], flipH, flipV, void 0, rows);
+  function renderBrickChunk(ctx, x, y, palettes, flipH, flipV, endOfLevel, rows) {
+    drawTile(ctx, endOfLevel ? 117 : 132, x, y, palettes.sprite[endOfLevel ? 2 : 3], flipH, flipV, void 0, rows);
   }
-  function renderFireball(ctx2, sprite, scrollX, palettes, rows) {
+  function renderFireball(ctx, sprite, scrollX, palettes, rows) {
     const { y } = sprite;
     const x = sprite.x - scrollX;
     if (sprite.kind === "fireball") {
-      renderFireballTile(ctx2, x & 255, y & 255, palettes, sprite.alternate, sprite.flip, rows);
+      renderFireballTile(ctx, x & 255, y & 255, palettes, sprite.alternate, sprite.flip, rows);
     } else {
-      renderExplosion(ctx2, x, y, sprite.frame, palettes);
+      renderExplosion(ctx, x, y, sprite.frame, palettes);
     }
   }
-  function renderFireballTile(ctx2, x, y, palettes, alternate, flip, rows) {
-    drawTile(ctx2, alternate ? 101 : 100, x, y, palettes.sprite[2], flip, flip, void 0, rows);
+  function renderFireballTile(ctx, x, y, palettes, alternate, flip, rows) {
+    drawTile(ctx, alternate ? 101 : 100, x, y, palettes.sprite[2], flip, flip, void 0, rows);
   }
-  function renderAirBubble(ctx2, x, y, palettes, rows) {
-    drawTile(ctx2, 116, x, y, palettes.sprite[2], false, false, void 0, rows);
+  function renderAirBubble(ctx, x, y, palettes, rows) {
+    drawTile(ctx, 116, x, y, palettes.sprite[2], false, false, void 0, rows);
   }
   var bowserTiles = {
     front: enemyGraphicsTable.subarray(210, 216),
@@ -3067,7 +3067,7 @@
   function bowserHalfOffscreenY(y, pose, flipV = false) {
     return flipV && (pose === "rear" || pose === "rearAlternate") ? y + 16 : y;
   }
-  function renderBowserHalf(ctx2, x, y, palettes, pose, flipH, flipV = false, oamRows = 7, occluded) {
+  function renderBowserHalf(ctx, x, y, palettes, pose, flipH, flipV = false, oamRows = 7, occluded) {
     const tiles = bowserTiles[pose];
     const offscreenY = bowserHalfOffscreenY(y, pose, flipV);
     if (offscreenY < -7) return;
@@ -3079,7 +3079,7 @@
         const tile = tiles[(flipV ? 2 - row : row) * 2 + (flipH ? 1 - col : col)];
         const tileX = x + col * 8;
         if (tile !== 252 && enemyColumnVisible(tileX)) {
-          drawTile(ctx2, tile, tileX, tileY, palettes.sprite[1], flipH, flipV, occluded);
+          drawTile(ctx, tile, tileX, tileY, palettes.sprite[1], flipH, flipV, occluded);
         }
       }
     }
@@ -3092,7 +3092,7 @@
     throw2: enemyGraphicsTable.subarray(186, 192),
     defeated: hammerBroDefeatedTiles
   };
-  function renderHammerBro(ctx2, x, y, palettes, pose, flipH, oamRows = 7, occluded) {
+  function renderHammerBro(ctx, x, y, palettes, pose, flipH, oamRows = 7, occluded) {
     const tiles = hammerBroTiles[pose];
     for (let i = 0; i < tiles.length; i++) {
       const row = i >> 1;
@@ -3100,7 +3100,7 @@
       const tileX = x + (i & 1) * 8;
       const tileY = y + row * 8;
       if (enemyColumnVisible(tileX) && tileY < 240) {
-        drawTile(ctx2, tiles[i ^ Number(flipH)], tileX, tileY, palettes.sprite[1], flipH, pose === "defeated", occluded);
+        drawTile(ctx, tiles[i ^ Number(flipH)], tileX, tileY, palettes.sprite[1], flipH, pose === "defeated", occluded);
       }
     }
   }
@@ -3114,7 +3114,7 @@
   function enemyColumnVisible(origin) {
     return origin > 0 && origin < 256;
   }
-  function renderBloober(ctx2, x, y, palettes, extended, flipV = false, oamRows = 7, occluded) {
+  function renderBloober(ctx, x, y, palettes, extended, flipV = false, oamRows = 7, occluded) {
     const tiles = extended ? blooberExtendedTiles : blooberCompactTiles;
     for (let row = 0; row < tiles.length; row++) {
       const oamRow = row + (extended ? 0 : 1);
@@ -3122,24 +3122,24 @@
       const tile = tiles[flipV ? tiles.length - 1 - row : row];
       const tileY = y + oamRow * 8;
       if (tileY < 0 || tileY >= 240) continue;
-      if (enemyColumnVisible(x)) drawTile(ctx2, tile, x, tileY, palettes.sprite[3], false, flipV, occluded);
-      if (enemyColumnVisible(x + 8)) drawTile(ctx2, tile, x + 8, tileY, palettes.sprite[3], true, flipV, occluded);
+      if (enemyColumnVisible(x)) drawTile(ctx, tile, x, tileY, palettes.sprite[3], false, flipV, occluded);
+      if (enemyColumnVisible(x + 8)) drawTile(ctx, tile, x + 8, tileY, palettes.sprite[3], true, flipV, occluded);
     }
   }
-  function renderCheepCheep(ctx2, x, y, palettes, frame, flipH, flipV = false, grey = false, oamRows = 7, occluded) {
-    renderTwoEnemyRows(ctx2, x, y, palettes.sprite[grey ? 1 : 2], cheepCheepTiles[frame], flipH, flipV, occluded, oamRows >> 1);
+  function renderCheepCheep(ctx, x, y, palettes, frame, flipH, flipV = false, grey = false, oamRows = 7, occluded) {
+    renderTwoEnemyRows(ctx, x, y, palettes.sprite[grey ? 1 : 2], cheepCheepTiles[frame], flipH, flipV, occluded, oamRows >> 1);
   }
-  function renderBulletBill(ctx2, x, y, palettes, flipH, occluded, oamRows = 7) {
-    renderTwoEnemyRows(ctx2, x, y + 8 & 255, palettes.sprite[3], bulletBillTiles, flipH, false, occluded, oamRows >> 1);
+  function renderBulletBill(ctx, x, y, palettes, flipH, occluded, oamRows = 7) {
+    renderTwoEnemyRows(ctx, x, y + 8 & 255, palettes.sprite[3], bulletBillTiles, flipH, false, occluded, oamRows >> 1);
   }
-  function renderTwoEnemyRows(ctx2, x, y, palette, tiles, flipH, flipV, occluded, rows = 3) {
+  function renderTwoEnemyRows(ctx, x, y, palette, tiles, flipH, flipV, occluded, rows = 3) {
     for (let i = 0; i < tiles.length; i++) {
       if ((rows & 1 << (i >> 1)) === 0) continue;
       const tileX = x + (i & 1) * 8;
       const tileY = y + (i >> 1) * 8 & 255;
       if (enemyColumnVisible(tileX) && tileY < 240) {
         const tile = tiles[i ^ Number(flipH) ^ (flipV ? 2 : 0)];
-        drawTile(ctx2, tile, tileX, tileY, palette, flipH, flipV, occluded);
+        drawTile(ctx, tile, tileX, tileY, palette, flipH, flipV, occluded);
       }
     }
   }
@@ -3159,7 +3159,7 @@
   function bowserDisguiseBankY(y, identity) {
     return y + bowserDisguisePoses[identity].bankOffset;
   }
-  function renderBowserDisguise(ctx2, x, y, palettes, identity, flipH, oamRows = 7, occluded) {
+  function renderBowserDisguise(ctx, x, y, palettes, identity, flipH, oamRows = 7, occluded) {
     if (y < -7) return;
     const { tiles, palette, flipV, mirrorRows = 0 } = bowserDisguisePoses[identity];
     const bankY = bowserDisguiseBankY(y, identity);
@@ -3172,12 +3172,12 @@
       const tileY = bankY + (firstRow + row) * 8;
       if (!enemyColumnVisible(tileX) || tileY < 0 || tileY >= 240) continue;
       const rowFlip = (mirrorRows & 1 << row) !== 0 ? col === 1 : flipH;
-      drawTile(ctx2, tiles[i ^ Number(flipH)], tileX, tileY, palettes.sprite[palette], rowFlip, flipV, occluded);
+      drawTile(ctx, tiles[i ^ Number(flipH)], tileX, tileY, palettes.sprite[palette], rowFlip, flipV, occluded);
     }
   }
   var raisedLakituTiles = enemyGraphicsTable.subarray(144, 150);
   var duckedLakituTiles = enemyGraphicsTable.subarray(150, 156);
-  function renderLakitu(ctx2, x, y, palettes, ducked, flipH, flipV = false, oamRows = 7, occluded) {
+  function renderLakitu(ctx, x, y, palettes, ducked, flipH, flipV = false, oamRows = 7, occluded) {
     const tiles = ducked ? duckedLakituTiles : raisedLakituTiles;
     for (let i = ducked ? 2 : 0; i < tiles.length; i++) {
       const col = i & 1;
@@ -3187,7 +3187,7 @@
       if ((oamRows & 1 << row) === 0) continue;
       const mirror = row === (flipV ? 0 : 2) || ducked ? col === 1 : flipH;
       const tile = tiles[(flipV ? 2 - row : row) * 2 + (col ^ Number(flipH))];
-      drawTile(ctx2, tile, tileX, y + row * 8, palettes.sprite[1], mirror, flipV, occluded);
+      drawTile(ctx, tile, tileX, y + row * 8, palettes.sprite[1], mirror, flipV, occluded);
     }
   }
   var spinyEggTiles = [new Uint8Array(4), new Uint8Array(4)];
@@ -3195,7 +3195,7 @@
     enemyGraphicsTable.subarray(38, 42),
     enemyGraphicsTable.subarray(44, 48)
   ];
-  function renderSpiny(ctx2, x, y, palettes, egg, alternate, flipH, flipV = false, oamRows = 7, occluded) {
+  function renderSpiny(ctx, x, y, palettes, egg, alternate, flipH, flipV = false, oamRows = 7, occluded) {
     const tiles = (egg ? spinyEggTiles : spinyWalkTiles)[Number(alternate)];
     for (let i = 0; i < tiles.length; i++) {
       const row = i >> 1;
@@ -3207,7 +3207,7 @@
       const mirror = col === 1;
       const tile = tiles[i ^ Number(!egg && flipH) ^ (flipV ? 2 : 0)];
       drawTile(
-        ctx2,
+        ctx,
         tile,
         tileX,
         tileY,
@@ -3218,40 +3218,40 @@
       );
     }
   }
-  function renderPodoboo(ctx2, x, y, palettes, flipV = false, oamRows = 7, occluded) {
+  function renderPodoboo(ctx, x, y, palettes, flipV = false, oamRows = 7, occluded) {
     for (let row = 0; row < 2; row++) {
       const tileY = y + row * 8;
       if ((oamRows & 2 << row) === 0 || tileY >= 240) continue;
       const tile = row === 0 !== flipV ? 208 : 215;
-      if (enemyColumnVisible(x)) drawTile(ctx2, tile, x, tileY, palettes.sprite[2], false, flipV, occluded);
-      if (enemyColumnVisible(x + 8)) drawTile(ctx2, tile, x + 8, tileY, palettes.sprite[2], true, flipV, occluded);
+      if (enemyColumnVisible(x)) drawTile(ctx, tile, x, tileY, palettes.sprite[2], false, flipV, occluded);
+      if (enemyColumnVisible(x + 8)) drawTile(ctx, tile, x + 8, tileY, palettes.sprite[2], true, flipV, occluded);
     }
   }
   function hammerTileYs(y, pose) {
     return (pose & 1) !== 0 ? [y + 4, y + 4] : [y, y + 8];
   }
-  function renderHammer(ctx2, x, y, palettes, pose, tiles = 3, scanlines) {
+  function renderHammer(ctx, x, y, palettes, pose, tiles = 3, scanlines) {
     const horizontal = (pose & 1) !== 0;
     const flip = (pose & 2) !== 0;
     const [firstY, secondY] = hammerTileYs(y, pose);
     const first = hammerFirstTiles[pose];
     const second = hammerSecondTiles[pose];
-    if ((tiles & 1) !== 0) drawAdmittedTile(ctx2, first, x + (horizontal ? 0 : 4), firstY, palettes.sprite[3], scanlines?.[0], flip, flip);
-    if ((tiles & 2) !== 0) drawAdmittedTile(ctx2, second, x + (horizontal ? 8 : 4), secondY, palettes.sprite[3], scanlines?.[1], flip, flip);
+    if ((tiles & 1) !== 0) drawAdmittedTile(ctx, first, x + (horizontal ? 0 : 4), firstY, palettes.sprite[3], scanlines?.[0], flip, flip);
+    if ((tiles & 2) !== 0) drawAdmittedTile(ctx, second, x + (horizontal ? 8 : 4), secondY, palettes.sprite[3], scanlines?.[1], flip, flip);
   }
   function bowserFlameTileX(x, segment) {
     const tileX = x + segment * 8;
     return tileX > 0 && tileX <= 255 ? tileX : void 0;
   }
-  function renderBowserFlameTile(ctx2, x, y, palettes, segment, flipV = false, rows) {
+  function renderBowserFlameTile(ctx, x, y, palettes, segment, flipV = false, rows) {
     const tileX = bowserFlameTileX(x, segment);
-    if (tileX !== void 0) drawAdmittedTile(ctx2, 81 + segment, tileX, y, palettes.sprite[2], rows, false, flipV);
+    if (tileX !== void 0) drawAdmittedTile(ctx, 81 + segment, tileX, y, palettes.sprite[2], rows, false, flipV);
   }
   var castleRescueTiles = {
     retainer: enemyGraphicsTable.subarray(162, 168),
     princess: enemyGraphicsTable.subarray(156, 162)
   };
-  function renderCastleRescue(ctx2, x, y, palettes, pose, oamRows = 7, occluded) {
+  function renderCastleRescue(ctx, x, y, palettes, pose, oamRows = 7, occluded) {
     const tiles = castleRescueTiles[pose];
     for (let i = 0; i < tiles.length; i++) {
       const row = i >> 1;
@@ -3259,7 +3259,7 @@
       const right = (i & 1) !== 0;
       const tileX = x + (right ? 8 : 0);
       if (!enemyColumnVisible(tileX)) continue;
-      drawTile(ctx2, tiles[i], tileX, y + row * 8, palettes.sprite[2], right && (pose === "retainer" || i === 5), false, occluded);
+      drawTile(ctx, tiles[i], tileX, y + row * 8, palettes.sprite[2], right && (pose === "retainer" || i === 5), false, occluded);
     }
   }
   var jumpspringTiles = [new Uint8Array(3), new Uint8Array(2), new Uint8Array(1)];
@@ -3276,19 +3276,19 @@
       };
     }).filter((tile) => (startY - tile.y & 255) < 100);
   }
-  function renderVineTile(ctx2, x, y, index, palettes, occluded, rows) {
-    drawAdmittedTile(ctx2, index === 0 ? 224 : 225, x, y, palettes.sprite[1], rows, (index & 1) !== 0, false, occluded);
+  function renderVineTile(ctx, x, y, index, palettes, occluded, rows) {
+    drawAdmittedTile(ctx, index === 0 ? 224 : 225, x, y, palettes.sprite[1], rows, (index & 1) !== 0, false, occluded);
   }
-  function renderJumpspring(ctx2, x, y, palettes, frame, oamRows = 7, occluded) {
+  function renderJumpspring(ctx, x, y, palettes, frame, oamRows = 7, occluded) {
     const rows = jumpspringTiles[frame];
     for (let row = 0; row < rows.length; row++) {
       if ((oamRows & 1 << row) === 0) continue;
       const tileY = y + row * 8;
-      if (enemyColumnVisible(x)) drawTile(ctx2, rows[row], x, tileY, palettes.sprite[2], false, row !== 0, occluded);
-      if (enemyColumnVisible(x + 8)) drawTile(ctx2, rows[row], x + 8, tileY, palettes.sprite[2], true, row !== 0, occluded);
+      if (enemyColumnVisible(x)) drawTile(ctx, rows[row], x, tileY, palettes.sprite[2], false, row !== 0, occluded);
+      if (enemyColumnVisible(x + 8)) drawTile(ctx, rows[row], x + 8, tileY, palettes.sprite[2], true, row !== 0, occluded);
     }
   }
-  function renderDummyEnemy(ctx2, x, y, palettes, pose, swapColumns, swapLowerRows, oamRows, occluded) {
+  function renderDummyEnemy(ctx, x, y, palettes, pose, swapColumns, swapLowerRows, oamRows, occluded) {
     const tiles = dummyEnemyTiles[pose];
     for (let row = 0; row < 3; row++) {
       if ((oamRows & 1 << row) === 0) continue;
@@ -3297,7 +3297,7 @@
         const tileX = x + column * 8;
         if (enemyColumnVisible(tileX)) {
           drawTile(
-            ctx2,
+            ctx,
             tiles[2 * sourceRow + (column ^ Number(swapColumns))],
             tileX,
             y + row * 8,
@@ -3313,11 +3313,11 @@
   function explosionTileY(y, index) {
     return y + ((index & 1) !== 0 ? 4 : -4) & 255;
   }
-  function renderExplosionTile(ctx2, x, y, frame, palettes, index, rows) {
+  function renderExplosionTile(ctx, x, y, frame, palettes, index, rows) {
     const right = (index & 2) !== 0;
     const tile = frame === 3 ? 188 : frame === 4 ? 236 : 104 - frame;
     drawAdmittedTile(
-      ctx2,
+      ctx,
       tile,
       x + (right ? 4 : -4),
       explosionTileY(y, index),
@@ -3327,10 +3327,10 @@
       (index & 1) !== 0
     );
   }
-  function renderExplosion(ctx2, x, y, frame, palettes) {
-    for (let index = 0; index < 4; index++) renderExplosionTile(ctx2, x, y, frame, palettes, index);
+  function renderExplosion(ctx, x, y, frame, palettes) {
+    for (let index = 0; index < 4; index++) renderExplosionTile(ctx, x, y, frame, palettes, index);
   }
-  function renderMarioSprite(ctx2, x, y, palettes, pose, flipH = false, paletteIndex = 0, flipV = false, occluded, rows = 3) {
+  function renderMarioSprite(ctx, x, y, palettes, pose, flipH = false, paletteIndex = 0, flipV = false, occluded, rows = 3) {
     const palette = palettes.sprite[paletteIndex];
     const tl = flipV ? pose[2] : pose[0];
     const tr = flipV ? pose[3] : pose[1];
@@ -3341,18 +3341,18 @@
     const botLeftTile = flipH ? br : bl;
     const botRightTile = flipH ? bl : br;
     if ((rows & 1) !== 0) {
-      drawTile(ctx2, topLeftTile, x, y, palette, flipH, flipV, occluded);
-      drawTile(ctx2, topRightTile, x + 8, y, palette, flipH, flipV, occluded);
+      drawTile(ctx, topLeftTile, x, y, palette, flipH, flipV, occluded);
+      drawTile(ctx, topRightTile, x + 8, y, palette, flipH, flipV, occluded);
     }
     if ((rows & 2) !== 0) {
-      drawTile(ctx2, botLeftTile, x, y + 8, palette, flipH, flipV, occluded);
-      drawTile(ctx2, botRightTile, x + 8, y + 8, palette, flipH, flipV, occluded);
+      drawTile(ctx, botLeftTile, x, y + 8, palette, flipH, flipV, occluded);
+      drawTile(ctx, botRightTile, x + 8, y + 8, palette, flipH, flipV, occluded);
     }
   }
-  function renderSmallMario(ctx2, x, y, palettes, pose, flipH = false, paletteIndex = 0, occluded, throwingRows = 0) {
+  function renderSmallMario(ctx, x, y, palettes, pose, flipH = false, paletteIndex = 0, occluded, throwingRows = 0) {
     if (throwingRows !== 0) {
       renderPlayerRows(
-        ctx2,
+        ctx,
         x,
         y - SMALL_PLAYER_SPRITE_Y_OFFSET,
         palettes.sprite[paletteIndex],
@@ -3364,17 +3364,17 @@
       );
       return;
     }
-    renderPlayerRows(ctx2, x, y, palettes.sprite[paletteIndex], MarioPoses[pose], flipH, 0, pose === "standing" ? 1 : 0, occluded);
+    renderPlayerRows(ctx, x, y, palettes.sprite[paletteIndex], MarioPoses[pose], flipH, 0, pose === "standing" ? 1 : 0, occluded);
   }
-  function renderBigMario(ctx2, x, y, palettes, pose, flipH, paletteIndex = 0, throwingRows = 0, occluded) {
+  function renderBigMario(ctx, x, y, palettes, pose, flipH, paletteIndex = 0, throwingRows = 0, occluded) {
     const tiles = pose === "intermediate" ? intermediateMario : bigMarioPoses[pose];
     const mirrorBottomRows = pose === "standing" ? 2 : pose === "intermediate" || tiles === bigCrouchTiles ? 1 : 0;
-    renderPlayerRows(ctx2, x, y, palettes.sprite[paletteIndex], tiles, flipH, throwingRows, mirrorBottomRows, occluded);
+    renderPlayerRows(ctx, x, y, palettes.sprite[paletteIndex], tiles, flipH, throwingRows, mirrorBottomRows, occluded);
   }
-  function renderSwimmingMario(ctx2, x, y, palettes, big, frame, kickColumn, flipH, paletteIndex, throwingRows, occluded) {
+  function renderSwimmingMario(ctx, x, y, palettes, big, frame, kickColumn, flipH, paletteIndex, throwingRows, occluded) {
     const tiles = (big ? bigSwimPoses : smallSwimPoses)[frame];
     renderPlayerRows(
-      ctx2,
+      ctx,
       x,
       y,
       palettes.sprite[paletteIndex],
@@ -3387,7 +3387,7 @@
       big ? 49 : 70
     );
   }
-  function renderPlayerRows(ctx2, x, y, palette, tiles, flipH, throwingRows, mirrorBottomRows, occluded, kickColumn = -1, kickTile = 0) {
+  function renderPlayerRows(ctx, x, y, palette, tiles, flipH, throwingRows, mirrorBottomRows, occluded, kickColumn = -1, kickTile = 0) {
     const lastRow = tiles.length / 2 - 1;
     for (let row = 0; row <= lastRow; row++) {
       const throwing = row < throwingRows;
@@ -3397,17 +3397,17 @@
         const baseTile = rowTiles[row * 2 + sourceColumn];
         const tile = row === lastRow && kickColumn === col && baseTile !== 72 ? kickTile : baseTile;
         const flip = !throwing && row > lastRow - mirrorBottomRows ? col === 1 : flipH;
-        if (tile !== 252) drawPlayerTile(ctx2, tile, x + col * 8, y + row * 8, palette, flip, occluded);
+        if (tile !== 252) drawPlayerTile(ctx, tile, x + col * 8, y + row * 8, palette, flip, occluded);
       }
     }
   }
-  function renderEnemySprite(ctx2, x, y, palettes, pose, paletteIndex, flipH = false, flipV = false, oamRows = 7, occluded) {
-    renderMarioSprite(ctx2, x, y, palettes, pose, flipH, paletteIndex, flipV, occluded, oamRows >> 1);
+  function renderEnemySprite(ctx, x, y, palettes, pose, paletteIndex, flipH = false, flipV = false, oamRows = 7, occluded) {
+    renderMarioSprite(ctx, x, y, palettes, pose, flipH, paletteIndex, flipV, occluded, oamRows >> 1);
   }
-  function renderFlattenedGoomba(ctx2, x, y, palettes, oamRows = 7, occluded) {
+  function renderFlattenedGoomba(ctx, x, y, palettes, oamRows = 7, occluded) {
     if ((oamRows & 4) === 0) return;
-    drawTile(ctx2, 239, x, y, palettes.sprite[3], false, true, occluded);
-    drawTile(ctx2, 239, x + 8, y, palettes.sprite[3], true, true, occluded);
+    drawTile(ctx, 239, x, y, palettes.sprite[3], false, true, occluded);
+    drawTile(ctx, 239, x + 8, y, palettes.sprite[3], true, true, occluded);
   }
   function composePlatformTiles(x, y, count, base) {
     return Array.from({ length: count }, (_, index) => ({
@@ -3416,20 +3416,20 @@
       oamOffset: base === void 0 ? void 0 : base + 4 * index
     })).filter((tile) => tile.x > 0 && tile.x < 256);
   }
-  function renderPlatformTile(ctx2, x, y, palettes, cloud, rows) {
-    drawTile(ctx2, cloud ? 117 : 91, x, y, palettes.sprite[2], false, false, void 0, rows);
+  function renderPlatformTile(ctx, x, y, palettes, cloud, rows) {
+    drawTile(ctx, cloud ? 117 : 91, x, y, palettes.sprite[2], false, false, void 0, rows);
   }
   var piranhaTiles = [new Uint8Array(3), new Uint8Array(3)];
-  function renderPiranhaPlant(ctx2, x, y, palettes, frame, occluded, flipV = false, oamRows = 7) {
+  function renderPiranhaPlant(ctx, x, y, palettes, frame, occluded, flipV = false, oamRows = 7) {
     const tiles = piranhaTiles[frame];
     for (let row = 0; row < tiles.length; row++) {
       if ((oamRows & 1 << row) === 0) continue;
       const tile = tiles[flipV && row > 0 ? 3 - row : row];
-      if (enemyColumnVisible(x)) drawTile(ctx2, tile, x, y + row * 8, palettes.sprite[1], false, flipV, occluded);
-      if (enemyColumnVisible(x + 8)) drawTile(ctx2, tile, x + 8, y + row * 8, palettes.sprite[1], true, flipV, occluded);
+      if (enemyColumnVisible(x)) drawTile(ctx, tile, x, y + row * 8, palettes.sprite[1], false, flipV, occluded);
+      if (enemyColumnVisible(x + 8)) drawTile(ctx, tile, x + 8, y + row * 8, palettes.sprite[1], true, flipV, occluded);
     }
   }
-  function renderKoopa(ctx2, x, y, palettes, pose, flipH, red = false, buzzy = false, oamRows = 7, occluded) {
+  function renderKoopa(ctx, x, y, palettes, pose, flipH, red = false, buzzy = false, oamRows = 7, occluded) {
     const tiles = buzzy ? buzzyTiles[pose] : koopaTiles[pose];
     const winged = pose === "wing1" || pose === "wing2";
     if (winged && y < -7) return;
@@ -3446,21 +3446,21 @@
           const tileX = x + col * 8;
           if (winged && !enemyColumnVisible(tileX)) continue;
           if (buzzy && (tileX < 0 || tileX > 255)) continue;
-          drawTile(ctx2, tile, tileX, tileY, palettes.sprite[buzzy ? 3 : red ? 2 : 1], shell ? col === 1 : flipH, uprightShell, occluded);
+          drawTile(ctx, tile, tileX, tileY, palettes.sprite[buzzy ? 3 : red ? 2 : 1], shell ? col === 1 : flipH, uprightShell, occluded);
         }
       }
     }
   }
-  function drawPlayerTile(ctx2, tile, x, y, palette, flipH, occluded) {
-    if (y >= 0 && y < 248) drawTile(ctx2, tile, x & 255, y, palette, flipH, false, occluded);
+  function drawPlayerTile(ctx, tile, x, y, palette, flipH, occluded) {
+    if (y >= 0 && y < 248) drawTile(ctx, tile, x & 255, y, palette, flipH, false, occluded);
   }
-  function renderMarioKilled(ctx2, x, y, palettes, paletteIndex = 0, occluded) {
+  function renderMarioKilled(ctx, x, y, palettes, paletteIndex = 0, occluded) {
     const [tl, tr, bl, br] = smallKilledTiles;
     const palette = palettes.sprite[paletteIndex];
-    drawPlayerTile(ctx2, tl, x, y, palette, false, occluded);
-    drawPlayerTile(ctx2, tr, x + 8, y, palette, true, occluded);
-    drawPlayerTile(ctx2, bl, x, y + 8, palette, false, occluded);
-    drawPlayerTile(ctx2, br, x + 8, y + 8, palette, true, occluded);
+    drawPlayerTile(ctx, tl, x, y, palette, false, occluded);
+    drawPlayerTile(ctx, tr, x + 8, y, palette, true, occluded);
+    drawPlayerTile(ctx, bl, x, y + 8, palette, false, occluded);
+    drawPlayerTile(ctx, br, x + 8, y + 8, palette, true, occluded);
   }
   function composeSpriteQuad(x, y, base) {
     return [0, 1, 2, 3].map((index) => ({
@@ -3474,7 +3474,7 @@
   var mushroomTiles = Uint8Array.of(118, 119, 120, 121);
   var fireFlowerTiles = Uint8Array.of(214, 214, 217, 217);
   var powerUpStarTiles = Uint8Array.of(141, 141, 228, 228);
-  function renderBlockBounce(ctx2, x, y, palettes, used, ground, scanlines) {
+  function renderBlockBounce(ctx, x, y, palettes, used, ground, scanlines) {
     const palette = palettes.sprite[used && !ground ? 1 : 3];
     for (let index = 0; index < 4; index++) {
       const tx = x + (index & 1) * 8;
@@ -3482,7 +3482,7 @@
       const ty = y + (index >> 1) * 8 & 255;
       const bottom = index >= 2;
       drawAdmittedTile(
-        ctx2,
+        ctx,
         used ? 135 : ground && !bottom ? 133 : 134,
         tx,
         ty,
@@ -3493,14 +3493,14 @@
       );
     }
   }
-  function renderJumpingCoin(ctx2, x, y, palettes, spinFrame, scanlines) {
+  function renderJumpingCoin(ctx, x, y, palettes, spinFrame, scanlines) {
     const palette = palettes.sprite[2];
     if (spinFrame === void 0) {
-      drawScorePair(ctx2, jumpingCoinPairTiles, x, y, palette, scanlines);
+      drawScorePair(ctx, jumpingCoinPairTiles, x, y, palette, scanlines);
     } else {
       const tile = 96 + spinFrame;
-      drawAdmittedTile(ctx2, tile, x, y, palette, scanlines?.[0]);
-      drawAdmittedTile(ctx2, tile, x, y + 8, palette, scanlines?.[1], false, true);
+      drawAdmittedTile(ctx, tile, x, y, palette, scanlines?.[0]);
+      drawAdmittedTile(ctx, tile, x, y + 8, palette, scanlines?.[1], false, true);
     }
   }
   function composePowerUpTiles(x, y, base) {
@@ -3511,7 +3511,7 @@
     if (offset < 0 || offset >= 24) return false;
     return offset < 16 || y <= 0 || y >= 240 || !enemyColumnVisible(x + ((offset & 4) !== 0 ? 8 : 0));
   }
-  function drawPowerUp(ctx2, x, y, tiles, topPalette, bottomPalette, flipRight, occluded, oamRows = 3, scanlines) {
+  function drawPowerUp(ctx, x, y, tiles, topPalette, bottomPalette, flipRight, occluded, oamRows = 3, scanlines) {
     if (y <= 0 || y >= 240) return;
     for (let index = 0; index < 4; index++) {
       const row = index >> 1;
@@ -3520,7 +3520,7 @@
       const ty = y + row * 8 & 255;
       if (!enemyColumnVisible(tx) || ty >= 240) continue;
       drawTile(
-        ctx2,
+        ctx,
         tiles[index],
         tx,
         ty,
@@ -3532,28 +3532,28 @@
       );
     }
   }
-  function renderMushroom(ctx2, x, y, palettes, extraLife, occluded, oamRows, scanlines) {
+  function renderMushroom(ctx, x, y, palettes, extraLife, occluded, oamRows, scanlines) {
     const palette = palettes.sprite[extraLife ? 1 : 2];
-    drawPowerUp(ctx2, x, y, mushroomTiles, palette, palette, false, occluded, oamRows, scanlines);
+    drawPowerUp(ctx, x, y, mushroomTiles, palette, palette, false, occluded, oamRows, scanlines);
   }
-  function renderFireFlower(ctx2, x, y, palettes, petalPalette, occluded, oamRows, scanlines) {
-    drawPowerUp(ctx2, x, y, fireFlowerTiles, palettes.sprite[petalPalette], palettes.sprite[1], true, occluded, oamRows, scanlines);
+  function renderFireFlower(ctx, x, y, palettes, petalPalette, occluded, oamRows, scanlines) {
+    drawPowerUp(ctx, x, y, fireFlowerTiles, palettes.sprite[petalPalette], palettes.sprite[1], true, occluded, oamRows, scanlines);
   }
-  function renderPowerUpStar(ctx2, x, y, palettes, paletteIndex, occluded, oamRows, scanlines) {
+  function renderPowerUpStar(ctx, x, y, palettes, paletteIndex, occluded, oamRows, scanlines) {
     const palette = palettes.sprite[paletteIndex];
-    drawPowerUp(ctx2, x, y, powerUpStarTiles, palette, palette, true, occluded, oamRows, scanlines);
+    drawPowerUp(ctx, x, y, powerUpStarTiles, palette, palette, true, occluded, oamRows, scanlines);
   }
-  function drawAdmittedTile(ctx2, tile, x, y, palette, rows = 255, flipH = false, flipV = false, occluded) {
+  function drawAdmittedTile(ctx, tile, x, y, palette, rows = 255, flipH = false, flipV = false, occluded) {
     const origin = y & 255;
     if (origin >= 240) return;
-    drawTile(ctx2, tile, x & 255, origin, palette, flipH, flipV, occluded, rows);
+    drawTile(ctx, tile, x & 255, origin, palette, flipH, flipV, occluded, rows);
   }
-  function drawScorePair(ctx2, tiles, x, y, palette, scanlines) {
-    drawAdmittedTile(ctx2, tiles[0], x, y, palette, scanlines?.[0]);
-    drawAdmittedTile(ctx2, tiles[1], x + 8, y, palette, scanlines?.[1]);
+  function drawScorePair(ctx, tiles, x, y, palette, scanlines) {
+    drawAdmittedTile(ctx, tiles[0], x, y, palette, scanlines?.[0]);
+    drawAdmittedTile(ctx, tiles[1], x + 8, y, palette, scanlines?.[1]);
   }
-  function renderScorePopup(ctx2, popup, palettes, scanlines) {
-    drawScorePair(ctx2, scorePopupTiles[popup.scoreCode - 1], popup.x, popup.y, palettes.sprite[2], scanlines);
+  function renderScorePopup(ctx, popup, palettes, scanlines) {
+    drawScorePair(ctx, scorePopupTiles[popup.scoreCode - 1], popup.x, popup.y, palettes.sprite[2], scanlines);
   }
   function loadSpriteRendererData(prgRom) {
     scorePopupTable.set(prgRom.subarray(1185, 1207));
@@ -3796,11 +3796,25 @@
       this.displayedPlayerName = void 0;
       this.displayedScreen = void 0;
     }
-    render(ctx2, game, maxSpritesPerScanline = 8) {
+    render(ctx, game, maxSpritesPerScanline = 8) {
+      this.renderFrame(game, maxSpritesPerScanline);
+      const frame = this.frame;
+      if (frame.image === void 0) {
+        frame.image = ctx.createImageData(CANVAS_WIDTH, CANVAS_HEIGHT);
+      }
+      frame.image.data.set(frame.backing);
+      ctx.putImageData(frame.image, 0, 0);
+    }
+    /** Rasterizes one frame and uploads it through `sink` (WebGL or 2D). */
+    renderToSink(sink, game, maxSpritesPerScanline = 8) {
+      this.renderFrame(game, maxSpritesPerScanline);
+      sink.present(this.frame.framebuffer32);
+    }
+    renderFrame(game, maxSpritesPerScanline) {
       if (this.frame === void 0) {
-        const image = ctx2.createImageData(CANVAS_WIDTH, CANVAS_HEIGHT);
-        const framebuffer32 = new Uint32Array(image.data.buffer, image.data.byteOffset, CANVAS_WIDTH * CANVAS_HEIGHT);
-        this.frame = { image, framebuffer32 };
+        const backing = new Uint8ClampedArray(CANVAS_WIDTH * CANVAS_HEIGHT * 4);
+        const framebuffer32 = new Uint32Array(backing.buffer, backing.byteOffset, CANVAS_WIDTH * CANVAS_HEIGHT);
+        this.frame = { framebuffer32, backing, image: void 0 };
       }
       const frame = this.frame;
       const nextHud = game.displayHud;
@@ -3839,9 +3853,8 @@
       } else {
         this.renderPlayfield(frame, game, playfield, maxSpritesPerScanline);
       }
-      ctx2.putImageData(frame.image, 0, 0);
     }
-    renderPlayfield(ctx2, game, playfield, maxSpritesPerScanline) {
+    renderPlayfield(ctx, game, playfield, maxSpritesPerScanline) {
       const attempt = game.playfieldAttempt;
       const {
         area,
@@ -3872,7 +3885,7 @@
       }
       const { palettes, fieryPalettes, luigiPalettes } = this.playfieldPalettes;
       applyBackgroundPalette3Rotation(palettes, area.areaType, backgroundPalette3Color, backgroundPalette3Rotated);
-      const pixels32 = ctx2.framebuffer32;
+      const pixels32 = ctx.framebuffer32;
       const bgColors32 = packBackgroundColors32(palettes, this.backgroundColors32);
       renderBackgroundInto(pixels32, world, palettes, scrollX, this.hud, bgColors32);
       if (axeSpriteUploadEmpty || playfield !== "full") return;
@@ -4033,34 +4046,34 @@
       if (castleEndTask === void 0) {
         for (const tile of flagTiles) layers.push({
           oamOffset: tile.oamOffset,
-          paint: () => renderFlagpoleTile(ctx2, tile, palettes, admitted[tile.oamOffset >> 2])
+          paint: () => renderFlagpoleTile(ctx, tile, palettes, admitted[tile.oamOffset >> 2])
         });
         for (const tile of castleFlagTiles) layers.push({
           oamOffset: tile.oamOffset,
-          paint: () => renderCastleFlagTile(ctx2, tile, palettes, occludeWinningSprite, admitted[tile.oamOffset >> 2])
+          paint: () => renderCastleFlagTile(ctx, tile, palettes, occludeWinningSprite, admitted[tile.oamOffset >> 2])
         });
         for (const { x, y, frame, index, oamOffset } of explosionTiles) layers.push({
           oamOffset,
-          paint: () => renderExplosionTile(ctx2, x, y, frame, palettes, index, admitted[oamOffset >> 2])
+          paint: () => renderExplosionTile(ctx, x, y, frame, palettes, index, admitted[oamOffset >> 2])
         });
         for (const fireball of fireballs) {
           const { oamOffset } = fireball;
           if (fireball.kind === "explosion" && oamOffset !== void 0) continue;
           layers.push({
             oamOffset,
-            paint: () => renderFireball(ctx2, fireball, fireballDraw.scrollX, palettes, tileScanlines(oamOffset))
+            paint: () => renderFireball(ctx, fireball, fireballDraw.scrollX, palettes, tileScanlines(oamOffset))
           });
         }
         for (const bubble of bubbles) layers.push({
           oamOffset: bubble.oamOffset,
-          paint: () => renderAirBubble(ctx2, bubble.x, bubble.y, palettes, tileScanlines(bubble.oamOffset))
+          paint: () => renderAirBubble(ctx, bubble.x, bubble.y, palettes, tileScanlines(bubble.oamOffset))
         });
         for (const hammer of hammerSprites) {
           const offset = hammer.oamOffset;
           const tiles = offset === void 0 ? 3 : Number(!flagOverwrites(offset)) | Number(!flagOverwrites(offset + 4)) << 1;
           if (tiles !== 0) layers.push({
             oamOffset: offset === void 0 || (tiles & 1) !== 0 ? offset : offset + 4,
-            paint: () => renderHammer(ctx2, hammer.x, hammer.y, palettes, hammer.pose, tiles, pairScanlines(offset))
+            paint: () => renderHammer(ctx, hammer.x, hammer.y, palettes, hammer.pose, tiles, pairScanlines(offset))
           });
         }
       }
@@ -4070,7 +4083,7 @@
           const { alternate } = enemy.firebar;
           forEachFirebarTile(enemy, (oamOffset, y, x) => layers.push({
             oamOffset,
-            paint: () => renderFireballTile(ctx2, x, y, palettes, alternate, enemy.flipH, tileScanlines(oamOffset))
+            paint: () => renderFireballTile(ctx, x, y, palettes, alternate, enemy.flipH, tileScanlines(oamOffset))
           }));
           continue;
         }
@@ -4078,21 +4091,21 @@
         if (enemy.bowserFlame) {
           forEachFlameTile(enemy, offset, (oamOffset, y, segment) => layers.push({
             oamOffset,
-            paint: () => renderBowserFlameTile(ctx2, enemy.x, y, palettes, segment, enemy.flipV, tileScanlines(oamOffset))
+            paint: () => renderBowserFlameTile(ctx, enemy.x, y, palettes, segment, enemy.flipV, tileScanlines(oamOffset))
           }));
         } else if (enemy.platformTiles !== void 0) {
           const cloud = enemy.platformTiles !== 3 && area.header.cloudTypeOverride !== 0;
           for (const { x, y, oamOffset } of platformTiles(enemy, offset)) layers.push({
             oamOffset,
-            paint: () => renderPlatformTile(ctx2, x, y, palettes, cloud, tileScanlines(oamOffset))
+            paint: () => renderPlatformTile(ctx, x, y, palettes, cloud, tileScanlines(oamOffset))
           });
         } else if (enemy.vineHeight !== void 0) {
           for (const { x, y, index, oamOffset } of vineTiles(enemy, offset)) layers.push({
             oamOffset,
-            paint: () => renderVineTile(ctx2, x, y, index, palettes, occludeWinningSprite, tileScanlines(oamOffset))
+            paint: () => renderVineTile(ctx, x, y, index, palettes, occludeWinningSprite, tileScanlines(oamOffset))
           });
         } else if (offset === void 0) {
-          layers.push({ paint: () => paintEnemySprite(ctx2, enemy, palettes, occludeWinningSprite) });
+          layers.push({ paint: () => paintEnemySprite(ctx, enemy, palettes, occludeWinningSprite) });
         } else {
           const bankY = spriteBankY(enemy);
           const occluded = bankY === void 0 ? void 0 : (x, y) => {
@@ -4100,14 +4113,14 @@
             const entry = (offset >> 2) + 2 * (relativeY >> 3) + Number(x >= enemy.x + 8);
             return y < 0 || (admitted[entry] & 1 << (relativeY & 7)) === 0 || !linkedTileSurvives(enemy, entry * 4);
           };
-          queueSpriteRows(layers, offset, laterEnemyWrites, (rows) => paintEnemySprite(ctx2, enemy, palettes, occludeWinningSprite, rows, occluded));
+          queueSpriteRows(layers, offset, laterEnemyWrites, (rows) => paintEnemySprite(ctx, enemy, palettes, occludeWinningSprite, rows, occluded));
         }
       }
       if (castleEndTask === void 0) {
         for (let i = 0; i < enemyScoreOffsets.length; i++) {
           const popup = enemyScoreSprites[i];
           const oamOffset = enemyScoreOffsets[i];
-          layers.push({ oamOffset, paint: () => renderScorePopup(ctx2, popup, palettes, pairScanlines(oamOffset)) });
+          layers.push({ oamOffset, paint: () => renderScorePopup(ctx, popup, palettes, pairScanlines(oamOffset)) });
         }
         if (powerUp) {
           const { x, y, flowerPalette, starPalette, behindBackground, extraLife, oamOffset } = powerUp;
@@ -4120,30 +4133,30 @@
             }
           }
           const paint = (rows) => {
-            if (flowerPalette !== void 0) renderFireFlower(ctx2, x, y, palettes, flowerPalette, occluded, rows, scanlines);
-            else if (starPalette !== void 0) renderPowerUpStar(ctx2, x, y, palettes, starPalette, occluded, rows, scanlines);
-            else renderMushroom(ctx2, x, y, palettes, extraLife === true, occluded, rows, scanlines);
+            if (flowerPalette !== void 0) renderFireFlower(ctx, x, y, palettes, flowerPalette, occluded, rows, scanlines);
+            else if (starPalette !== void 0) renderPowerUpStar(ctx, x, y, palettes, starPalette, occluded, rows, scanlines);
+            else renderMushroom(ctx, x, y, palettes, extraLife === true, occluded, rows, scanlines);
           };
           if (oamOffset === void 0) layers.push({ paint });
           else queueSpriteRows(layers, oamOffset, powerUpReplacedPairs, paint, 2);
         }
         if (pickupScore) layers.push({
           oamOffset: pickupScore.oamOffset,
-          paint: () => renderScorePopup(ctx2, pickupScore, palettes, pairScanlines(pickupScore.oamOffset))
+          paint: () => renderScorePopup(ctx, pickupScore, palettes, pairScanlines(pickupScore.oamOffset))
         });
         if (block) {
           const base = block.oamOffset;
           const rows = base === void 0 ? void 0 : admitted.subarray(base >> 2, (base >> 2) + 4);
           layers.push({
             oamOffset: base,
-            paint: () => renderBlockBounce(ctx2, block.x, block.y, palettes, block.used, area.areaType === AreaType.Ground, rows)
+            paint: () => renderBlockBounce(ctx, block.x, block.y, palettes, block.used, area.areaType === AreaType.Ground, rows)
           });
         }
         for (const chunk of chunks) {
           layers.push({
             oamOffset: chunk.oamOffset,
             paint: () => renderBrickChunk(
-              ctx2,
+              ctx,
               chunk.screenX,
               chunk.y,
               palettes,
@@ -4157,7 +4170,7 @@
         for (const coin of jumpingCoinSprites) {
           layers.push({
             oamOffset: coin.oamOffset,
-            paint: () => renderJumpingCoin(ctx2, coin.x, coin.y, palettes, coin.spinFrame, pairScanlines(coin.oamOffset))
+            paint: () => renderJumpingCoin(ctx, coin.x, coin.y, palettes, coin.spinFrame, pairScanlines(coin.oamOffset))
           });
         }
       }
@@ -4169,10 +4182,10 @@
         const playerPalettes = player.usesFieryPalette ? fieryPalettes : game.isLuigi ? luigiPalettes : palettes;
         const occluded = playerBehindBackground ? occludeWinningSprite : void 0;
         if (player.isDying) {
-          renderMarioKilled(ctx2, spriteX, spriteY, playerPalettes, playerPalette, occluded);
+          renderMarioKilled(ctx, spriteX, spriteY, playerPalettes, playerPalette, occluded);
         } else if (player.shrinkSwimPose !== void 0) {
           renderSwimmingMario(
-            ctx2,
+            ctx,
             spriteX,
             playerDrawY,
             playerPalettes,
@@ -4185,10 +4198,10 @@
             occluded
           );
         } else if (size === "intermediate") {
-          renderBigMario(ctx2, spriteX, playerDrawY, playerPalettes, size, player.spriteFlipH, playerPalette, 0, occluded);
+          renderBigMario(ctx, spriteX, playerDrawY, playerPalettes, size, player.spriteFlipH, playerPalette, 0, occluded);
         } else if (player.swimFrame !== void 0) {
           renderSwimmingMario(
-            ctx2,
+            ctx,
             spriteX,
             playerDrawY,
             playerPalettes,
@@ -4202,7 +4215,7 @@
           );
         } else if (size === "big") {
           renderBigMario(
-            ctx2,
+            ctx,
             spriteX,
             playerDrawY,
             playerPalettes,
@@ -4213,22 +4226,22 @@
             occluded
           );
         } else {
-          renderSmallMario(ctx2, spriteX, spriteY, playerPalettes, player.pose, player.spriteFlipH, playerPalette, occluded, player.throwingRows);
+          renderSmallMario(ctx, spriteX, spriteY, playerPalettes, player.pose, player.spriteFlipH, playerPalette, occluded, player.throwingRows);
         }
       }
     }
   };
-  function paintEnemySprite(ctx2, enemy, palettes, occludeWinningSprite, oamRows = 7, occluded) {
+  function paintEnemySprite(ctx, enemy, palettes, occludeWinningSprite, oamRows = 7, occluded) {
     if (enemy.bowserPose) {
-      renderBowserHalf(ctx2, enemy.x, enemy.y, palettes, enemy.bowserPose, enemy.flipH, enemy.flipV, oamRows, occluded);
+      renderBowserHalf(ctx, enemy.x, enemy.y, palettes, enemy.bowserPose, enemy.flipH, enemy.flipV, oamRows, occluded);
     } else if (enemy.bowserDisguise !== void 0) {
-      renderBowserDisguise(ctx2, enemy.x, enemy.y, palettes, enemy.bowserDisguise, enemy.flipH, oamRows, occluded);
+      renderBowserDisguise(ctx, enemy.x, enemy.y, palettes, enemy.bowserDisguise, enemy.flipH, oamRows, occluded);
     } else if (enemy.podoboo) {
-      renderPodoboo(ctx2, enemy.x, enemy.y, palettes, enemy.flipV, oamRows, occluded);
+      renderPodoboo(ctx, enemy.x, enemy.y, palettes, enemy.flipV, oamRows, occluded);
     } else if (enemy.bulletBill) {
       const behind = enemy.bulletBill.behindBackground;
       renderBulletBill(
-        ctx2,
+        ctx,
         enemy.x,
         enemy.y,
         palettes,
@@ -4237,16 +4250,16 @@
         oamRows
       );
     } else if (enemy.fishFrame !== void 0) {
-      renderCheepCheep(ctx2, enemy.x, enemy.y, palettes, enemy.fishFrame, enemy.flipH, enemy.flipV, enemy.greyFish, oamRows, occluded);
+      renderCheepCheep(ctx, enemy.x, enemy.y, palettes, enemy.fishFrame, enemy.flipH, enemy.flipV, enemy.greyFish, oamRows, occluded);
     } else if (enemy.bloober) {
-      renderBloober(ctx2, enemy.x, enemy.y, palettes, enemy.bloober === "extended", enemy.flipV, oamRows, occluded);
+      renderBloober(ctx, enemy.x, enemy.y, palettes, enemy.bloober === "extended", enemy.flipV, oamRows, occluded);
     } else if (enemy.lakitu) {
-      renderLakitu(ctx2, enemy.x, enemy.y, palettes, enemy.lakitu === "ducked", enemy.flipH, enemy.flipV, oamRows, occluded);
+      renderLakitu(ctx, enemy.x, enemy.y, palettes, enemy.lakitu === "ducked", enemy.flipH, enemy.flipV, oamRows, occluded);
     } else if (enemy.spiny) {
-      renderSpiny(ctx2, enemy.x, enemy.y, palettes, enemy.spiny.egg, enemy.spiny.alternate, enemy.flipH, enemy.flipV, oamRows, occluded);
+      renderSpiny(ctx, enemy.x, enemy.y, palettes, enemy.spiny.egg, enemy.spiny.alternate, enemy.flipH, enemy.flipV, oamRows, occluded);
     } else if (enemy.dummy) {
       renderDummyEnemy(
-        ctx2,
+        ctx,
         enemy.x,
         enemy.y,
         palettes,
@@ -4257,14 +4270,14 @@
         (x, y) => occluded?.(x, y) === true || occludeWinningSprite(x, y)
       );
     } else if (enemy.hammerBro) {
-      renderHammerBro(ctx2, enemy.x, enemy.y, palettes, enemy.hammerBro, enemy.flipH, oamRows, occluded);
+      renderHammerBro(ctx, enemy.x, enemy.y, palettes, enemy.hammerBro, enemy.flipH, oamRows, occluded);
     } else if (enemy.castleRescue) {
-      renderCastleRescue(ctx2, enemy.x, enemy.y, palettes, enemy.castleRescue, oamRows, occluded);
+      renderCastleRescue(ctx, enemy.x, enemy.y, palettes, enemy.castleRescue, oamRows, occluded);
     } else if (enemy.jumpspringFrame !== void 0) {
-      renderJumpspring(ctx2, enemy.x, enemy.y, palettes, enemy.jumpspringFrame, oamRows, occluded);
+      renderJumpspring(ctx, enemy.x, enemy.y, palettes, enemy.jumpspringFrame, oamRows, occluded);
     } else if (enemy.piranhaFrame !== void 0) {
       renderPiranhaPlant(
-        ctx2,
+        ctx,
         enemy.x,
         enemy.y,
         palettes,
@@ -4274,11 +4287,126 @@
         oamRows
       );
     } else if (enemy.koopa) {
-      renderKoopa(ctx2, enemy.x, enemy.y, palettes, enemy.koopa, enemy.flipH, enemy.red, enemy.buzzy, oamRows, occluded);
+      renderKoopa(ctx, enemy.x, enemy.y, palettes, enemy.koopa, enemy.flipH, enemy.red, enemy.buzzy, oamRows, occluded);
     } else if (enemy.flattened) {
-      renderFlattenedGoomba(ctx2, enemy.x, enemy.y, palettes, oamRows, occluded);
+      renderFlattenedGoomba(ctx, enemy.x, enemy.y, palettes, oamRows, occluded);
     } else {
-      renderEnemySprite(ctx2, enemy.x, enemy.y, palettes, GoombaPose, 3, enemy.flipH, enemy.flipV, oamRows, occluded);
+      renderEnemySprite(ctx, enemy.x, enemy.y, palettes, GoombaPose, 3, enemy.flipH, enemy.flipV, oamRows, occluded);
+    }
+  }
+
+  // src/frameSink.ts
+  var VERTEX_SHADER = `
+attribute vec2 a_position;
+varying vec2 v_uv;
+void main() {
+  v_uv = vec2(a_position.x * 0.5 + 0.5, 1.0 - (a_position.y * 0.5 + 0.5));
+  gl_Position = vec4(a_position, 0.0, 1.0);
+}
+`;
+  var FRAGMENT_SHADER = `
+precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_texture;
+void main() {
+  gl_FragColor = texture2D(u_texture, v_uv);
+}
+`;
+  var QUAD_VERTICES = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+  function compileShader(gl, type, source) {
+    const shader = gl.createShader(type);
+    if (shader === null) throw new Error("WebGL shader creation failed");
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error(`WebGL shader compile failed: ${log}`);
+    }
+    return shader;
+  }
+  function linkProgram(gl, vertex, fragment) {
+    const program = gl.createProgram();
+    if (program === null) throw new Error("WebGL program creation failed");
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(program);
+      gl.deleteProgram(program);
+      throw new Error(`WebGL program link failed: ${log}`);
+    }
+    return program;
+  }
+  var WebglFrameSink = class {
+    constructor(canvas2, gl) {
+      this.disposed = false;
+      const context = gl ?? canvas2.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
+      if (context === null) throw new Error("WebGL is not available");
+      this.gl = context;
+      this.program = linkProgram(
+        context,
+        compileShader(context, context.VERTEX_SHADER, VERTEX_SHADER),
+        compileShader(context, context.FRAGMENT_SHADER, FRAGMENT_SHADER)
+      );
+      this.positionLocation = context.getAttribLocation(this.program, "a_position");
+      this.textureLocation = context.getUniformLocation(this.program, "u_texture");
+      this.texture = context.createTexture();
+      if (this.texture === null) throw new Error("WebGL texture creation failed");
+      context.bindTexture(context.TEXTURE_2D, this.texture);
+      context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.NEAREST);
+      context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MAG_FILTER, context.NEAREST);
+      context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE);
+      context.texParameteri(context.TEXTURE_2D, context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE);
+      context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, CANVAS_WIDTH, CANVAS_HEIGHT, 0, context.RGBA, context.UNSIGNED_BYTE, null);
+      this.buffer = context.createBuffer();
+      if (this.buffer === null) throw new Error("WebGL buffer creation failed");
+      context.bindBuffer(context.ARRAY_BUFFER, this.buffer);
+      context.bufferData(context.ARRAY_BUFFER, QUAD_VERTICES, context.STATIC_DRAW);
+    }
+    present(pixels32) {
+      if (this.disposed) throw new Error("WebGL frame sink has been disposed");
+      const gl = this.gl;
+      gl.bindTexture(gl.TEXTURE_2D, this.texture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels32.buffer, pixels32.byteOffset, pixels32.byteLength));
+      gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      gl.useProgram(this.program);
+      gl.uniform1i(this.textureLocation, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+      gl.enableVertexAttribArray(this.positionLocation);
+      gl.vertexAttribPointer(this.positionLocation, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    dispose() {
+      if (this.disposed) return;
+      this.disposed = true;
+      const gl = this.gl;
+      gl.deleteTexture(this.texture);
+      gl.deleteBuffer(this.buffer);
+      gl.deleteProgram(this.program);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  };
+  var Canvas2dFrameSink = class {
+    constructor(canvas2, ctx) {
+      const context = ctx ?? canvas2.getContext("2d");
+      if (context === null) throw new Error("Canvas 2D context is not available");
+      this.ctx = context;
+      this.image = context.createImageData(CANVAS_WIDTH, CANVAS_HEIGHT);
+      this.pixels32 = new Uint32Array(this.image.data.buffer, this.image.data.byteOffset, CANVAS_WIDTH * CANVAS_HEIGHT);
+    }
+    present(pixels32) {
+      this.pixels32.set(pixels32);
+      this.ctx.putImageData(this.image, 0, 0);
+    }
+    dispose() {
+    }
+  };
+  function createFrameSink(canvas2) {
+    try {
+      return new WebglFrameSink(canvas2);
+    } catch {
+      return new Canvas2dFrameSink(canvas2);
     }
   }
 
@@ -14408,7 +14536,7 @@
 
   // src/index.ts
   var canvas = document.getElementById("game");
-  var ctx = canvas.getContext("2d");
+  var frameSink = createFrameSink(canvas);
   var gameContainer = document.getElementById("game-container");
   var romOverlay = document.getElementById("rom-overlay");
   var romUploadButton = document.getElementById("rom-upload-button");
@@ -15120,7 +15248,7 @@
         }
         elapsed -= effectiveFrameMs;
       }
-      renderer.render(ctx, game, playerConfig.maxSpritesPerScanline);
+      renderer.renderToSink(frameSink, game, playerConfig.maxSpritesPerScanline);
       updateRegisterReadout();
       requestAnimationFrame(loop);
     }
