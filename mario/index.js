@@ -1407,7 +1407,7 @@
         if (offset + payloadLength > buffer.length) throw new RangeError("Truncated VRAM update payload");
         for (let i = 0; i < count; i++, address += stride) {
           const local = address & 1023;
-          const pageX = ((address & 1024) >> 10) * NAMETABLE_WIDTH_TILES;
+          const pageX = this.widthTiles > NAMETABLE_WIDTH_TILES ? ((address & 1024) >> 10) * NAMETABLE_WIDTH_TILES : 0;
           if (address < 8192 || address >= 10240 || pageX + NAMETABLE_WIDTH_TILES > this.widthTiles) {
             throw new RangeError(`VRAM update outside the mapped nametables: $${address.toString(16)}`);
           }
@@ -14425,6 +14425,65 @@ void main() {
     return { game, audio };
   }
 
+  // src/ipsPatch.ts
+  var IPS_HEADER_SIZE = 5;
+  var IPS_EOF_SIZE = 3;
+  var IPS_OFFSET_SIZE = 3;
+  var IPS_SIZE_SIZE = 2;
+  var IPS_RLE_COUNT_SIZE = 2;
+  var IPS_RLE_VALUE_SIZE = 1;
+  function isIpsContent(bytes) {
+    return bytes.length >= IPS_HEADER_SIZE && bytes[0] === 80 && bytes[1] === 65 && bytes[2] === 84 && bytes[3] === 67 && bytes[4] === 72;
+  }
+  function readBigEndian(bytes, offset, size) {
+    let value = 0;
+    for (let i = 0; i < size; i++) value = value << 8 | bytes[offset + i];
+    return value;
+  }
+  function requireBytes(bytes, offset, size, what) {
+    if (offset + size > bytes.length) {
+      throw new Error(`Truncated IPS patch: expected ${what} at offset ${offset}, but the patch ends at ${bytes.length}.`);
+    }
+  }
+  function requireRomRange(rom, offset, length) {
+    if (offset + length > rom.length) {
+      throw new Error(
+        `IPS patch record at offset ${offset} writes ${length} byte(s) past the end of the ${rom.length}-byte ROM.`
+      );
+    }
+  }
+  function applyIpsPatch(romBytes, patchBytes) {
+    if (!isIpsContent(patchBytes)) {
+      throw new Error("Invalid IPS patch: missing PATCH header.");
+    }
+    const patched = romBytes.slice();
+    let pos = IPS_HEADER_SIZE;
+    while (true) {
+      if (pos + IPS_EOF_SIZE <= patchBytes.length && patchBytes[pos] === 69 && patchBytes[pos + 1] === 79 && patchBytes[pos + 2] === 70) {
+        return patched;
+      }
+      requireBytes(patchBytes, pos, IPS_OFFSET_SIZE + IPS_SIZE_SIZE, "record header");
+      const offset = readBigEndian(patchBytes, pos, IPS_OFFSET_SIZE);
+      pos += IPS_OFFSET_SIZE;
+      const size = readBigEndian(patchBytes, pos, IPS_SIZE_SIZE);
+      pos += IPS_SIZE_SIZE;
+      if (size === 0) {
+        requireBytes(patchBytes, pos, IPS_RLE_COUNT_SIZE + IPS_RLE_VALUE_SIZE, "RLE record");
+        const count = readBigEndian(patchBytes, pos, IPS_RLE_COUNT_SIZE);
+        pos += IPS_RLE_COUNT_SIZE;
+        const value = patchBytes[pos];
+        pos += IPS_RLE_VALUE_SIZE;
+        requireRomRange(patched, offset, count);
+        patched.fill(value, offset, offset + count);
+      } else {
+        requireBytes(patchBytes, pos, size, "record data");
+        requireRomRange(patched, offset, size);
+        patched.set(patchBytes.subarray(pos, pos + size), offset);
+        pos += size;
+      }
+    }
+  }
+
   // src/romLoader.ts
   var INES_HEADER_SIZE = 16;
   var INES_TRAINER_SIZE = 512;
@@ -14510,7 +14569,10 @@ void main() {
     return { prgRom, chrRom };
   }
   function loadRomData(romBytes) {
-    const { prgRom, chrRom } = parseInesRom(romBytes);
+    loadRomDataWithPatch(romBytes);
+  }
+  function loadRomDataWithPatch(romBytes, patchBytes) {
+    const { prgRom, chrRom } = parseInesRom(patchBytes ? applyIpsPatch(romBytes, patchBytes) : romBytes);
     const levelData = extractLevelData(prgRom);
     loadMusicData(prgRom);
     applyLevelData(levelData);
@@ -14563,6 +14625,8 @@ void main() {
   var paramApplyBoot = document.getElementById("param-apply-boot");
   var paramReplayMovie = document.getElementById("param-replay-movie");
   var paramResetDefaults = document.getElementById("param-reset-defaults");
+  var patchUploadButton = document.getElementById("patch-upload-button");
+  var patchFileInput = document.getElementById("patch-file-input");
   var fullscreenToggleBtn = document.getElementById("fullscreen-toggle");
   var fullscreenEnterIcon = fullscreenToggleBtn?.querySelector('[data-fullscreen-icon="enter"]') ?? null;
   var fullscreenExitIcon = fullscreenToggleBtn?.querySelector('[data-fullscreen-icon="exit"]') ?? null;
@@ -15311,6 +15375,21 @@ void main() {
       const response = await fetch(defaultRomUrl);
       if (!response.ok) return false;
       const bytes = new Uint8Array(await response.arrayBuffer());
+      const patch = await fetchPatchBesideRom();
+      if (patch) {
+        try {
+          loadRomDataWithPatch(bytes, patch);
+          currentRomBytes = bytes;
+          if (paramCacheRom?.checked) {
+            try {
+              saveCachedRom(bytes);
+            } catch {
+            }
+          }
+          return true;
+        } catch {
+        }
+      }
       loadRomData(bytes);
       currentRomBytes = bytes;
       if (paramCacheRom?.checked) {
@@ -15324,7 +15403,39 @@ void main() {
       return false;
     }
   }
+  async function fetchPatchBesideRom() {
+    try {
+      const response = await fetch(new URL("Super Kaizo Bros.ips", scriptSrc || window.location.href).href);
+      if (!response.ok) return void 0;
+      return new Uint8Array(await response.arrayBuffer());
+    } catch {
+      return void 0;
+    }
+  }
+  async function handlePatchFile(file) {
+    if (!currentRomBytes) {
+      showGlobalStatus("Load a ROM first, then apply a patch on top of it.", { error: true });
+      return;
+    }
+    try {
+      const patchBytes = new Uint8Array(await file.arrayBuffer());
+      loadRomDataWithPatch(currentRomBytes, patchBytes);
+      startGame(true);
+      showGlobalStatus(`Applied patch: ${file.name}`);
+    } catch (error) {
+      showGlobalStatus(error instanceof Error ? error.message : "Failed to apply patch.", { error: true });
+    }
+  }
+  function bindPatchUpload() {
+    patchUploadButton?.addEventListener("click", () => patchFileInput?.click());
+    patchFileInput?.addEventListener("change", () => {
+      const file = patchFileInput.files?.[0];
+      patchFileInput.value = "";
+      if (file) void handlePatchFile(file);
+    });
+  }
   async function bootstrap() {
+    bindPatchUpload();
     const cachedRom = loadCachedRom();
     if (cachedRom) {
       try {
