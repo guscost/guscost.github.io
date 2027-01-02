@@ -14457,6 +14457,24 @@
   function isFullscreenActive() {
     return getNativeFullscreenElement() !== null || pseudoFullscreen;
   }
+  var FULLSCREEN_EXIT_HIDE_DELAY_MS = 2500;
+  var fullscreenExitHideTimeout;
+  function clearFullscreenExitHideTimer() {
+    if (fullscreenExitHideTimeout !== void 0) {
+      window.clearTimeout(fullscreenExitHideTimeout);
+      fullscreenExitHideTimeout = void 0;
+    }
+  }
+  function showFullscreenExitButton() {
+    if (!fullscreenToggleBtn) return;
+    clearFullscreenExitHideTimer();
+    fullscreenToggleBtn.classList.remove("is-hidden");
+    if (!isFullscreenActive()) return;
+    fullscreenExitHideTimeout = window.setTimeout(() => {
+      fullscreenExitHideTimeout = void 0;
+      fullscreenToggleBtn?.classList.add("is-hidden");
+    }, FULLSCREEN_EXIT_HIDE_DELAY_MS);
+  }
   function syncFullscreenUi() {
     const active = isFullscreenActive();
     document.body.classList.toggle("is-fullscreen", active);
@@ -14468,6 +14486,12 @@
     }
     if (fullscreenEnterIcon) fullscreenEnterIcon.style.display = active ? "none" : "";
     if (fullscreenExitIcon) fullscreenExitIcon.style.display = active ? "" : "none";
+    if (active) {
+      showFullscreenExitButton();
+    } else {
+      clearFullscreenExitHideTimer();
+      fullscreenToggleBtn?.classList.remove("is-hidden");
+    }
   }
   async function exitFullscreen() {
     const nativeEl = getNativeFullscreenElement();
@@ -14514,8 +14538,22 @@
   fullscreenToggleBtn?.addEventListener("click", () => {
     void toggleFullscreen();
   });
+  fullscreenToggleBtn?.addEventListener("mouseenter", () => {
+    if (isFullscreenActive()) {
+      clearFullscreenExitHideTimer();
+      fullscreenToggleBtn.classList.remove("is-hidden");
+    }
+  });
+  fullscreenToggleBtn?.addEventListener("mouseleave", () => {
+    if (isFullscreenActive()) showFullscreenExitButton();
+  });
   document.addEventListener("fullscreenchange", syncFullscreenUi);
   document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
+  for (const activityEvent of ["pointermove", "pointerdown", "touchstart", "keydown", "focusin"]) {
+    window.addEventListener(activityEvent, () => {
+      if (isFullscreenActive()) showFullscreenExitButton();
+    }, { passive: true });
+  }
   window.addEventListener("keydown", (event) => {
     if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     if (isFormControlTarget(event.target)) return;
